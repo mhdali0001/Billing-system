@@ -6,10 +6,12 @@ use App\Http\Presenters\InvoicePresenter;
 use App\Http\Presenters\ReportPresenter;
 use App\Models\Expense;
 use App\Models\Invoice;
+use App\Models\SalaryEntry;
 use App\Models\Shop;
 use App\Models\User;
 use App\Models\Withdrawal;
 use App\Services\FinanceReport;
+use App\Services\InstallmentService;
 use App\Support\DateRange;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +22,7 @@ use Inertia\Response;
 
 class ShopController extends Controller
 {
-    public function index(): Response
+    public function index(FinanceReport $report): Response
     {
         $month = DateRange::forPeriod('month');
 
@@ -32,6 +34,8 @@ class ShopController extends Controller
             ->orderBy('name')
             ->get();
 
+        $net = $report->byShop($month)['rows']->mapWithKeys(fn (array $row) => [$row['shop']->id => $row['net_profit']]);
+
         return Inertia::render('shops/Index', [
             'shops' => $shops->map(fn (Shop $shop) => [
                 'id' => $shop->id,
@@ -40,6 +44,7 @@ class ShopController extends Controller
                 'is_active' => (bool) $shop->is_active,
                 'month_sales' => round((float) $shop->month_sales, 2),
                 'month_profit' => round((float) $shop->month_profit, 2),
+                'month_net' => $net->get($shop->id),
                 'users' => $shop->users->map(fn (User $user) => ['id' => $user->id, 'name' => $user->name])->values(),
             ]),
         ]);
@@ -86,6 +91,10 @@ class ShopController extends Controller
             ],
             'range' => $range->toArray(),
             'summary' => $report->summary($range, $shop->id),
+            'receivables' => app(InstallmentService::class)->receivables($shop->id),
+            // رواتب الليرة لا تدخل الربح حتى تُسحب؛ ننبّه إليها حتى لا يبدو المحل أربح مما هو
+            'sypAccrued' => (float) SalaryEntry::query()->where('currency', 'SYP')->whereBetween('period_end', $bounds)
+                ->whereIn('user_id', $shop->users->pluck('id'))->sum('amount'),
             'sellers' => ReportPresenter::bySeller($report->bySeller($range, $shop->id)),
             'invoices' => $shop->invoices()->with('seller')->whereBetween('invoice_date', $bounds)
                 ->orderByDesc('invoice_date')->orderByDesc('id')->limit(10)->get()

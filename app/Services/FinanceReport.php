@@ -12,6 +12,7 @@ use App\Models\Shop;
 use App\Models\User;
 use App\Models\Withdrawal;
 use App\Support\DateRange;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,8 @@ use Illuminate\Support\Facades\DB;
  *   المبيعات          = مجموع الفواتير غير الملغاة
  *   الربح الإجمالي    = المبيعات − تكلفة البضاعة
  *   صافي الربح        = الربح الإجمالي − عمولات البائعين − الرواتب − المصاريف
- *   (الرواتب غير مرتبطة بمحل، فتدخل في الأرقام العامة فقط)
+ *   أرقام المحل الواحد تشمل حصته من الرواتب ومن المصاريف العامة (انظر allocations)،
+ *   فيكون مجموع صافي المحلات = الصافي العام
  *   (عمولة كل فاتورة محفوظة فيها: نسبة البائع وقت إنشائها × ربحها)
  *   الرصيد بعد السحب  = صافي الربح − السحوبات
  */
@@ -57,9 +59,23 @@ class FinanceReport
             ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
             ->sum('amount');
 
-        $salaries = $shopId ? 0.0 : $this->salariesTotal($bounds);
+        $directExpenses = $expenses;
 
-        return $this->compose(
+        if ($shopId) {
+            $share = $this->allocations($bounds)['shops'][$shopId] ?? ['salaries' => 0, 'general' => 0];
+            $salaries = $share['salaries'] / 100;
+            $generalExpenses = $share['general'] / 100;
+            $expenses += $generalExpenses;
+        } else {
+            $salaries = $this->salariesTotal($bounds);
+            $generalExpenses = (float) Expense::query()->whereBetween('expense_date', $bounds)->whereNull('shop_id')->sum('amount');
+            $directExpenses = $expenses - $generalExpenses;
+        }
+
+        return [
+            'direct_expenses' => round($directExpenses, 2),
+            'general_expenses' => round($generalExpenses, 2),
+        ] + $this->compose(
             (int) $sales->invoices_count,
             (float) $sales->sales,
             (float) $sales->cost,
@@ -106,11 +122,14 @@ class FinanceReport
             ->toBase()
             ->pluck('total', 'shop_id');
 
+        $shares = $this->allocations($bounds);
+
         $rows = Shop::query()
             ->orderBy('name')
             ->get()
-            ->map(function (Shop $shop) use ($invoices, $expenses, $withdrawals) {
+            ->map(function (Shop $shop) use ($invoices, $expenses, $withdrawals, $shares) {
                 $inv = $invoices->get($shop->id);
+                $share = $shares['shops'][$shop->id] ?? ['salaries' => 0, 'general' => 0];
 
                 return ['shop' => $shop] + $this->compose(
                     (int) ($inv->invoices_count ?? 0),
@@ -118,8 +137,10 @@ class FinanceReport
                     (float) ($inv->cost ?? 0),
                     (float) ($inv->gross_profit ?? 0),
                     (float) ($inv->commissions ?? 0),
-                    (float) ($expenses->get($shop->id) ?? 0),
+                    (float) ($expenses->get($shop->id) ?? 0) + $share['general'] / 100,
                     (float) ($withdrawals->get($shop->id) ?? 0),
+                    0,
+                    $share['salaries'] / 100,
                 );
             })
             // المحلات المعطلة تظهر فقط إن كان لها حركة في الفترة
@@ -127,15 +148,11 @@ class FinanceReport
                 || $row['invoices_count'] > 0 || $row['expenses'] > 0 || $row['withdrawals'] > 0)
             ->values();
 
-        $general = (float) Expense::query()
-            ->whereBetween('expense_date', $bounds)
-            ->whereNull('shop_id')
-            ->sum('amount');
-
+        // ما لم يجد محلاً يتحمله (لا محلات أصلاً) يبقى في سطر مستقل
         return [
             'rows' => $rows,
-            'general_expenses' => round($general, 2),
-            'salaries' => round($this->salariesTotal($bounds), 2),
+            'general_expenses' => $shares['general'] / 100,
+            'salaries' => $shares['salaries'] / 100,
         ];
     }
 
@@ -289,6 +306,100 @@ class FinanceReport
             'profit' => round((float) $row->profit, 2),
             'commission' => round((float) $row->commission, 2),
         ];
+    }
+
+    /**
+     * توزيع ما لا يرتبط بمحل على المحلات، بالسنت:
+     * راتب كل بائع حسب مبيعاته في كل محل خلال الفترة (أو بالتساوي بين محلاته إن لم يبع)،
+     * والمصاريف العامة بالتساوي بين المحلات الفعّالة أو التي باعت في الفترة.
+     *
+     * @param  array<int, string>  $bounds
+     * @return array{shops: array<int, array{salaries: int, general: int}>, salaries: int, general: int}
+     */
+    private function allocations(array $bounds): array
+    {
+        app(SalaryService::class)->accrueAll();
+
+        $sales = Invoice::query()
+            ->counted()
+            ->whereBetween('invoice_date', $bounds)
+            ->groupBy('user_id', 'shop_id')
+            ->selectRaw('user_id, shop_id, SUM(total) as sales')
+            ->toBase()
+            ->get();
+
+        $eligible = Shop::query()->where('is_active', true)->pluck('id')
+            ->merge($sales->pluck('shop_id'))->unique()->sort()->values()->all();
+
+        $result = ['shops' => [], 'salaries' => 0, 'general' => 0];
+        foreach ($eligible as $id) {
+            $result['shops'][$id] = ['salaries' => 0, 'general' => 0];
+        }
+
+        $general = Money::toCents((string) Expense::query()->whereBetween('expense_date', $bounds)->whereNull('shop_id')->sum('amount'));
+
+        $salaries = SalaryEntry::query()->where('currency', 'USD')->whereBetween('period_end', $bounds)->get(['user_id', 'amount'])
+            ->concat(SalaryPayout::query()->where('currency', 'SYP')->whereBetween('paid_on', $bounds)->get(['user_id', 'amount']))
+            ->groupBy('user_id')
+            ->map(fn (Collection $rows) => $rows->sum(fn ($row) => Money::toCents((string) $row->amount)));
+
+        $linked = User::query()->with('shops:id')->whereIn('id', $salaries->keys())->get()
+            ->mapWithKeys(fn (User $user) => [$user->id => $user->shops->pluck('id')->all()]);
+
+        foreach ($salaries as $userId => $cents) {
+            $weights = $sales->where('user_id', $userId)->pluck('sales', 'shop_id')
+                ->map(fn ($value) => (float) $value)->filter()->all();
+            $weights = $weights ?: array_fill_keys(array_intersect($linked->get($userId, []), $eligible), 1);
+
+            if (! $weights) {
+                $weights = array_fill_keys($eligible, 1);
+            }
+            if (! $weights) {
+                $result['salaries'] += $cents;
+
+                continue;
+            }
+            foreach ($this->split($cents, $weights) as $shopId => $part) {
+                $result['shops'][$shopId]['salaries'] += $part;
+            }
+        }
+
+        if (! $eligible) {
+            $result['general'] = $general;
+
+            return $result;
+        }
+
+        foreach ($this->split($general, array_fill_keys($eligible, 1)) as $shopId => $part) {
+            $result['shops'][$shopId]['general'] = $part;
+        }
+
+        return $result;
+    }
+
+    /**
+     * يقسم المبلغ حسب الأوزان دون ضياع أي سنت (الباقي لأصحاب أكبر الكسور).
+     *
+     * @param  array<int, int|float>  $weights
+     * @return array<int, int>
+     */
+    private function split(int $cents, array $weights): array
+    {
+        $total = array_sum($weights);
+        $parts = array_map(fn ($weight) => (int) floor($cents * $weight / $total), $weights);
+        $rest = $cents - array_sum($parts);
+
+        $fractions = [];
+        foreach ($weights as $key => $weight) {
+            $fractions[$key] = $cents * $weight / $total - $parts[$key];
+        }
+        arsort($fractions);
+
+        foreach (array_slice(array_keys($fractions), 0, $rest) as $key) {
+            $parts[$key]++;
+        }
+
+        return $parts;
     }
 
     /** @param  array<int, string>  $bounds */

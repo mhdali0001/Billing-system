@@ -52,10 +52,10 @@ class FinanceReportTest extends TestCase
         $this->assertEquals(300.0, $shopA['sales']);
         $this->assertEquals(120.0, $shopA['cost']);
         $this->assertEquals(180.0, $shopA['gross_profit']);
-        $this->assertEquals(70.0, $shopA['expenses']);
-        $this->assertEquals(110.0, $shopA['net_profit']);
+        $this->assertEquals(75.0, $shopA['expenses']);
+        $this->assertEquals(105.0, $shopA['net_profit']);
         $this->assertEquals(25.0, $shopA['withdrawals']);
-        $this->assertEquals(85.0, $shopA['balance']);
+        $this->assertEquals(80.0, $shopA['balance']);
 
         // الإجمالي يشمل المصاريف العامة
         $all = $report->summary($range);
@@ -65,9 +65,9 @@ class FinanceReportTest extends TestCase
         $this->assertEquals(120.0, $all['net_profit']);
 
         $byShop = $report->byShop($range);
-        $this->assertEquals(10.0, $byShop['general_expenses']);
+        $this->assertEquals(0.0, $byShop['general_expenses']);
         $rowB = $byShop['rows']->firstWhere('shop.id', $b->id);
-        $this->assertEquals(20.0, $rowB['net_profit']);
+        $this->assertEquals(15.0, $rowB['net_profit']);
 
         $timeline = $report->timeline($range);
         $this->assertEquals(350.0, $timeline['points']->sum('sales'));

@@ -59,6 +59,15 @@ defineProps({
                 </div>
             </dl>
 
+            <div
+                v-if="shop.month_net !== null"
+                class="mx-5 mt-2 flex items-center justify-between rounded-xl px-4 py-2.5 text-sm font-semibold"
+                :class="shop.month_net < 0 ? 'bg-loss-50 text-loss-700' : 'bg-kashani-50 text-kashani-800'"
+            >
+                <span>{{ shop.month_net < 0 ? 'خاسر هذا الشهر' : shop.month_net > 0 ? 'رابح هذا الشهر' : 'لا ربح ولا خسارة' }}</span>
+                <Money :value="shop.month_net" />
+            </div>
+
             <div class="mt-4 flex-1 px-5 text-sm">
                 <div class="mb-2 flex items-center gap-1.5 text-xs text-aubergine-500"><Icon name="users" class="h-3.5 w-3.5" /> البائعون ({{ shop.users.length }})</div>
                 <div class="flex flex-wrap gap-1.5">

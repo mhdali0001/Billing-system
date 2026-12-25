@@ -45,7 +45,7 @@ const grossHint = computed(() =>
 const expensesHint = computed(
     () =>
         (expenseShare.value !== null ? `${percent(expenseShare.value)} من الربح الإجمالي · ` : '') +
-        (props.shopId ? 'مصاريف هذا المحل' : 'تشمل العامة'),
+        (props.shopId ? 'مع حصة المحل من العامة' : 'تشمل العامة'),
 );
 const withdrawalsHint = computed(() =>
     withdrawalShare.value !== null ? `${percent(withdrawalShare.value)} من صافي الربح` : 'لا تُحسب من المصاريف',

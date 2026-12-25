@@ -10,6 +10,8 @@ import Money from './Money.vue';
 
 const props = defineProps({
     summary: { type: Object, required: true },
+    // صفحة محل واحد: تفصل مصاريفه المباشرة عن حصته من العامة
+    shop: { type: Boolean, default: false },
 });
 
 const rows = computed(() => {
@@ -32,8 +34,10 @@ const rows = computed(() => {
         minus('تكلفة البضاعة', s.cost),
         total('الربح الإجمالي', s.gross_profit),
         minus('عمولات البائعين', s.commissions),
-        minus('رواتب البائعين', s.salaries),
-        minus('المصاريف', s.expenses),
+        minus(props.shop ? 'حصته من رواتب البائعين' : 'رواتب البائعين', s.salaries),
+        ...(props.shop
+            ? [minus('مصاريف المحل', s.direct_expenses), minus('حصته من المصاريف العامة', s.general_expenses)]
+            : [minus('المصاريف', s.expenses)]),
         total('صافي الربح', s.net_profit),
         minus('سحوبات المالك', s.withdrawals),
         total('المتبقي بعد السحوبات', s.balance),

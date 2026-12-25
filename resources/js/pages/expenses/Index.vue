@@ -83,7 +83,7 @@ function destroy(expense) {
             <h2 class="card-title"><Icon name="tag" /> حسب النوع</h2>
             <span class="card-meta">اضغط نوعاً لعرض مصاريفه</span>
         </div>
-        <ul class="card-body space-y-1">
+        <ul class="card-body space-y-1 max-sm:p-2">
             <li v-for="row in breakdown" :key="row.id">
                 <button type="button" class="w-full rounded-xl px-3 py-2 text-start hover:bg-aubergine-50" :class="{ 'bg-aubergine-50 ring-1 ring-aubergine-200': filters.category_id === String(row.id) }" :aria-pressed="filters.category_id === String(row.id)" @click="pickCategory(row.id)">
                     <span class="flex justify-between gap-3 text-sm">
@@ -107,12 +107,37 @@ function destroy(expense) {
             <Link :href="route('expenses.create')" class="btn btn-primary mt-3">تسجيل مصروف</Link>
         </EmptyState>
         <template v-else>
-            <div class="overflow-x-auto">
+            <!-- على الجوال: بطاقة لكل مصروف بدل الجدول -->
+            <ul class="divide-y divide-aubergine-100 sm:hidden">
+                <li v-for="expense in expenses.data" :key="expense.id" class="p-4">
+                    <div class="flex items-start gap-3">
+                        <span class="icon-chip icon-chip-apricot" aria-hidden="true"><Icon name="cash" /></span>
+                        <div class="min-w-0 flex-1">
+                            <div class="font-semibold text-aubergine-800">{{ expense.category }}</div>
+                            <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-aubergine-500">
+                                <bdi dir="ltr" class="tabular-nums">{{ shortDate(expense.expense_date, page.props.today) }}</bdi>
+                                <span aria-hidden="true">·</span>
+                                <span v-if="expense.shop">{{ expense.shop }}</span>
+                                <span v-else class="badge badge-apricot">عام</span>
+                            </div>
+                        </div>
+                        <Money :value="expense.amount" class="text-base font-semibold text-aubergine-800" />
+                    </div>
+                    <p v-if="expense.description" class="mt-2 rounded-lg bg-kils px-3 py-2 text-xs leading-5 text-aubergine-600">{{ expense.description }}</p>
+                    <div v-if="expense.by_seller" class="mt-2 text-xs text-apricot-700">سجّله <bdi>{{ expense.recorded_by }}</bdi></div>
+                    <div v-if="canManage" class="mt-3 flex gap-2">
+                        <Link :href="route('expenses.edit', expense.id)" class="btn btn-secondary flex-1"><Icon name="pencil" class="h-4 w-4" /> تعديل</Link>
+                        <button type="button" class="btn btn-danger flex-1" @click="destroy(expense)"><Icon name="trash" class="h-4 w-4" /> حذف</button>
+                    </div>
+                </li>
+            </ul>
+
+            <div class="overflow-x-auto max-sm:hidden">
                 <table class="data-table">
                     <thead>
                         <tr>
                             <th>التاريخ</th>
-                            <th class="hidden sm:table-cell">المحل</th>
+                            <th>المحل</th>
                             <th>النوع</th>
                             <th class="hidden md:table-cell">الوصف</th>
                             <th class="num">المبلغ</th>
@@ -122,21 +147,14 @@ function destroy(expense) {
                     <tbody>
                         <tr v-for="expense in expenses.data" :key="expense.id">
                             <td class="tabular-nums whitespace-nowrap text-aubergine-600">
-                                <!-- على الجوال تاريخ مختصر (السنة فقط إن لم تكن الحالية) لإفساح المكان للوصف -->
-                                <span class="sm:hidden">{{ shortDate(expense.expense_date, page.props.today) }}</span>
-                                <span class="hidden sm:inline">{{ expense.expense_date }}</span>
+                                {{ expense.expense_date }}
                             </td>
-                            <td class="hidden whitespace-nowrap sm:table-cell">
+                            <td class="whitespace-nowrap">
                                 <template v-if="expense.shop">{{ expense.shop }}</template>
                                 <span v-else class="badge badge-apricot">عام</span>
                             </td>
                             <td class="min-w-32">
                                 <div class="font-medium whitespace-nowrap text-aubergine-800">{{ expense.category }}</div>
-                                <!-- على الشاشات الضيقة: المحل والوصف تحت النوع بدل أعمدة منفصلة -->
-                                <div class="mt-1 text-xs text-aubergine-500 sm:hidden">
-                                    <template v-if="expense.shop">{{ expense.shop }}</template>
-                                    <span v-else class="badge badge-apricot">عام</span>
-                                </div>
                                 <div v-if="expense.description" class="mt-1 max-w-60 text-xs text-aubergine-500 md:hidden">{{ expense.description }}</div>
                                 <div v-if="expense.by_seller" class="mt-1 text-xs text-apricot-700 md:hidden">سجّله <bdi>{{ expense.recorded_by }}</bdi></div>
                             </td>
@@ -147,7 +165,7 @@ function destroy(expense) {
                             </td>
                             <td class="num font-semibold"><Money :value="expense.amount" /></td>
                             <td v-if="canManage">
-                                <div class="flex justify-end gap-1 max-sm:flex-col max-sm:items-end">
+                                <div class="flex justify-end gap-1">
                                     <Link :href="route('expenses.edit', expense.id)" class="btn-icon" aria-label="تعديل" title="تعديل"><Icon name="pencil" class="h-4 w-4" /></Link>
                                     <button type="button" class="btn-icon btn-icon-danger" aria-label="حذف" title="حذف" @click="destroy(expense)">
                                         <Icon name="trash" class="h-4 w-4" />

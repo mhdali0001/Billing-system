@@ -94,11 +94,11 @@ const print = () => window.print();
     </p>
 
     <div class="grid items-start gap-6 xl:grid-cols-2">
-        <ProfitFlow :summary="summary" />
+        <ProfitFlow :summary="summary" :shop="!!shopId" />
 
         <section class="card overflow-hidden">
             <div class="card-header">
-                <h2 class="card-title"><Icon name="cash" /> المصاريف حسب النوع</h2>
+                <h2 class="card-title"><Icon name="cash" /> المصاريف حسب النوع<span v-if="shopId" class="text-xs font-normal text-aubergine-500">(المباشرة فقط)</span></h2>
                 <span v-if="categories.length" class="text-base font-semibold text-aubergine-800"><Money :value="expensesTotal" /></span>
             </div>
             <EmptyState v-if="categories.length === 0" title="لا توجد مصاريف في هذه الفترة" icon="cash" />

@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import EmptyState from '@/components/EmptyState.vue';
@@ -6,6 +7,7 @@ import Icon from '@/components/Icon.vue';
 import Money from '@/components/Money.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import PeriodFilter from '@/components/PeriodFilter.vue';
+import ProfitFlow from '@/components/ProfitFlow.vue';
 import Stat from '@/components/Stat.vue';
 import { money, number, slashDate } from '@/lib/format';
 
@@ -19,6 +21,15 @@ const props = defineProps({
     invoices: { type: Array, required: true },
     expenses: { type: Array, required: true },
     withdrawals: { type: Array, required: true },
+    receivables: { type: Object, required: true },
+    sypAccrued: { type: Number, default: 0 },
+});
+
+const verdict = computed(() => {
+    const net = Number(props.summary.net_profit);
+    if (net > 0) return { title: 'المحل رابح', box: 'border-kashani-300 bg-kashani-50 text-kashani-800', icon: 'trending' };
+    if (net < 0) return { title: 'المحل خاسر', box: 'border-loss-200 bg-loss-50 text-loss-700', icon: 'alert' };
+    return { title: 'لا ربح ولا خسارة', box: 'border-aubergine-200 bg-white text-aubergine-700', icon: 'info' };
 });
 
 const performance = (userId) => props.sellers.find((row) => row.user?.id === userId);
@@ -52,6 +63,26 @@ function toggle() {
 
     <PeriodFilter :range="range" />
 
+    <!-- الحكم: رابح أم خاسر خلال الفترة -->
+    <section class="mb-6 rounded-2xl border-2 p-5 sm:p-6" :class="verdict.box">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <Icon :name="verdict.icon" class="h-9 w-9" />
+                <div>
+                    <h2 class="text-xl font-bold text-current!">{{ verdict.title }}</h2>
+                    <p class="text-xs">{{ range.label }}</p>
+                </div>
+            </div>
+            <Money :value="summary.net_profit" class="text-3xl font-semibold sm:text-4xl" />
+        </div>
+        <p v-if="receivables.outstanding > 0" class="mt-3 text-xs">
+            الربح يشمل مبيعات تقسيط؛ غير المحصّل من أقساط هذا المحل حتى اليوم <Money :value="receivables.outstanding" class="font-semibold" />.
+        </p>
+        <p v-if="sypAccrued > 0" class="mt-1 text-xs">
+            استحق في الفترة <bdi dir="ltr" class="font-semibold">{{ number(sypAccrued) }}</bdi> ل.س رواتب لبائعي المحل، وهي تُخصم يوم سحبها لا قبله.
+        </p>
+    </section>
+
     <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat label="المبيعات" :value="summary.sales" :hint="`${number(summary.invoices_count)} فاتورة`" icon="bag" />
         <Stat label="الربح الإجمالي" :value="summary.gross_profit" tone :hint="`تكلفة البضاعة ${money(summary.cost)}`" icon="trending" chip="green" />
@@ -59,11 +90,19 @@ function toggle() {
             label="صافي الربح"
             :value="summary.net_profit"
             tone
-            :hint="`بعد العمولات ${money(summary.commissions)} والمصاريف ${money(summary.expenses)}`"
+            :hint="`بعد العمولات ${money(summary.commissions)} والرواتب ${money(summary.salaries)} والمصاريف ${money(summary.expenses)}`"
             icon="wallet"
             chip="solid"
         />
         <Stat label="المتبقي بعد السحوبات" :value="summary.balance" tone :hint="`السحوبات ${money(summary.withdrawals)}`" icon="withdraw" chip="apricot" />
+    </div>
+
+    <div class="mt-6">
+        <ProfitFlow :summary="summary" shop />
+        <p class="mt-2 text-xs text-aubergine-500">
+            راتب البائع يتوزع على المحلات حسب مبيعاته في كل منها (وإن لم يبع فبالتساوي بين محلاته)، والمصاريف العامة بالتساوي بين المحلات.
+            الراتب يُحسب عند اكتمال أسبوعه أو شهره، فالحكم أدق على فترة شهر كامل أو أكثر.
+        </p>
     </div>
 
     <div class="mt-6 grid gap-6 xl:grid-cols-3">

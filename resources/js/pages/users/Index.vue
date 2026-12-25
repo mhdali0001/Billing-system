@@ -40,7 +40,62 @@ function toggle(user) {
             <h2 class="card-title"><Icon name="users" /> الحسابات</h2>
             <span class="badge badge-gray">{{ users.length }} حساب</span>
         </div>
-        <div class="overflow-x-auto">
+        <!-- على الجوال: بطاقة لكل حساب بدل الجدول -->
+        <ul class="divide-y divide-aubergine-100 sm:hidden">
+            <li v-for="user in users" :key="user.id" class="p-4" :class="{ 'bg-kils': !user.is_active }">
+                <div class="flex items-center gap-3">
+                    <span
+                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-semibold"
+                        :class="user.is_admin ? 'bg-aubergine-700 text-white' : 'bg-aubergine-100 text-aubergine-700'"
+                        aria-hidden="true"
+                        >{{ initialOf(user.name) }}</span
+                    >
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5">
+                            <span class="truncate font-semibold text-aubergine-800">{{ user.name }}</span>
+                            <span v-if="user.is_self" class="badge badge-apricot">أنت</span>
+                        </div>
+                        <div class="truncate text-xs text-aubergine-500">{{ user.role_label }} · <bdi dir="ltr">{{ user.username }}</bdi></div>
+                    </div>
+                    <span class="badge" :class="user.is_active ? 'badge-green' : 'badge-gray'">
+                        <span class="badge-dot" aria-hidden="true"></span> {{ user.is_active ? 'فعّال' : 'معطّل' }}
+                    </span>
+                </div>
+
+                <dl class="mt-3 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-5 rounded-xl bg-kils px-3.5 py-2.5 text-sm ring-1 ring-aubergine-100/70 ring-inset">
+                    <div class="min-w-0">
+                        <dt class="text-[11px] text-aubergine-500">المحلات</dt>
+                        <dd class="mt-0.5">
+                            <span v-if="user.is_admin">كل المحلات</span>
+                            <span v-else-if="user.shops.length">{{ user.shops.join('، ') }}</span>
+                            <span v-else class="text-apricot-700">غير مربوط بمحل</span>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-[11px] text-aubergine-500">العمولة</dt>
+                        <dd class="mt-0.5 font-semibold tabular-nums">{{ user.commission_rate === null ? '—' : rate(user.commission_rate) }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-[11px] text-aubergine-500">الفواتير</dt>
+                        <dd class="mt-0.5 font-semibold tabular-nums">{{ number(user.invoices_count) }}</dd>
+                    </div>
+                </dl>
+
+                <div class="mt-3 flex gap-2">
+                    <Link :href="route('users.edit', user.id)" class="btn btn-secondary flex-1"><Icon name="pencil" class="h-4 w-4" /> تعديل</Link>
+                    <template v-if="!user.is_self">
+                        <button type="button" class="btn btn-secondary flex-1" @click="toggle(user)">
+                            <Icon name="power" class="h-4 w-4" /> {{ user.is_active ? 'تعطيل' : 'تفعيل' }}
+                        </button>
+                        <button v-if="user.invoices_count === 0" type="button" class="btn btn-danger px-3" :aria-label="`حذف ${user.name}`" @click="destroy(user)">
+                            <Icon name="trash" class="h-4 w-4" />
+                        </button>
+                    </template>
+                </div>
+            </li>
+        </ul>
+
+        <div class="overflow-x-auto max-sm:hidden">
             <table class="data-table">
                 <thead>
                     <tr>
