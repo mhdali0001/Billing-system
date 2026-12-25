@@ -7,6 +7,9 @@
     <title inertia>{{ config('app.name') }}</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="البيت الدمشقي">
     @routes
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @inertiaHead

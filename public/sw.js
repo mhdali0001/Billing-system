@@ -17,6 +17,9 @@ const CREATE_PAGE = '/invoices/create';
 const STATIC = [
     '/offline.html',
     '/favicon.svg',
+    '/manifest.webmanifest',
+    '/icons/icon-192.png',
+    '/icons/icon-512.png',
     '/brand/mark.svg',
     '/brand/mark-light.svg',
     '/brand/pattern.png',

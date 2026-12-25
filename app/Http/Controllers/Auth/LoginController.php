@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Digits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,7 +28,7 @@ class LoginController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        $credentials['username'] = Str::lower(trim($credentials['username']));
+        $credentials['username'] = Str::lower(trim(Digits::normalize($credentials['username'])));
         $key = $credentials['username'].'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($key, 5)) {

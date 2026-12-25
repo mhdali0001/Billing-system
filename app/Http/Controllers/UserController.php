@@ -187,7 +187,7 @@ class UserController extends Controller
     {
         // اسم المستخدم يُخزَّن بأحرف صغيرة حتى لا يتكرر الحساب بـ Samer و samer
         if (is_string($request->input('username'))) {
-            $request->merge(['username' => Str::lower(trim($request->input('username')))]);
+            $request->merge(['username' => Str::lower(trim(Digits::normalize($request->input('username'))))]);
         }
         // تقبل 10 أو 10% أو ١٠٪
         $rate = Digits::normalize($request->input('commission_rate'));

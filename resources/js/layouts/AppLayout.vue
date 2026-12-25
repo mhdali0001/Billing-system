@@ -10,6 +10,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import Icon from '@/components/Icon.vue';
 import OfflinePanel from '@/components/OfflinePanel.vue';
+import { canInstall, install } from '@/lib/install';
 import {
     disconnected,
     failedCount,
@@ -401,6 +402,9 @@ watch(
                     <div class="text-xs text-aubergine-200">{{ user?.role_label }}</div>
                 </div>
             </div>
+            <button v-if="canInstall" type="button" class="nav-link mt-3 w-full justify-center px-2 py-2 text-xs" @click="install">
+                <Icon name="upload" class="h-4 w-4" /> تثبيت التطبيق على الجهاز
+            </button>
             <div class="mt-3 grid grid-cols-2 gap-2">
                 <Link :href="route('account.password')" class="nav-link justify-center px-2 py-2 text-xs">
                     <Icon name="key" class="h-4 w-4" /> كلمة المرور
@@ -488,6 +492,15 @@ watch(
                                 >
                                     <Icon name="key" class="h-4 w-4 text-aubergine-400" /> تغيير كلمة المرور
                                 </Link>
+                                <button
+                                    v-if="canInstall"
+                                    type="button"
+                                    role="menuitem"
+                                    class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-aubergine-700 hover:bg-aubergine-50"
+                                    @click="install"
+                                >
+                                    <Icon name="upload" class="h-4 w-4 text-aubergine-400" /> تثبيت التطبيق
+                                </button>
                                 <button
                                     type="button"
                                     role="menuitem"

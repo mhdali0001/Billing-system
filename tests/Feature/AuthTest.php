@@ -93,4 +93,18 @@ class AuthTest extends TestCase
                 ->component('Dashboard')
                 ->where('flash.success', 'تم تغيير كلمة المرور.'));
     }
+
+    public function test_phone_number_username_accepts_arabic_digits(): void
+    {
+        $admin = \App\Models\User::factory()->admin()->create();
+
+        $this->actingAs($admin)->post(route('users.store'), [
+            'name' => 'سامر', 'username' => '٠٩٩٩١٢٣٤٥٦', 'role' => 'seller', 'password' => 'secret123', 'is_active' => true,
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('users', ['username' => '0999123456']);
+
+        $this->post(route('logout'));
+        $this->post('/login', ['username' => '٠٩٩٩١٢٣٤٥٦', 'password' => 'secret123'])->assertRedirect('/');
+        $this->assertAuthenticated();
+    }
 }
