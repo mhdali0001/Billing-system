@@ -9,6 +9,7 @@
  * الطباعة بالليرة السورية حصراً: يُطلب سعر الصرف أولاً (يُعبّأ بآخر سعر استُعمل على هذا الجهاز)،
  * والمبالغ المحفوظة بالدولار تُحوَّل للعرض فقط.
  */
+import Barcode from '@/components/Barcode.vue';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import Icon from '@/components/Icon.vue';
@@ -207,6 +208,7 @@ onMounted(() => {
             </section>
 
             <footer class="mt-10">
+                <div v-if="invoice.verify_code" class="flex justify-center pb-3"><Barcode :value="invoice.verify_code" /></div>
                 <p class="px-8 pb-4 text-center font-display text-lg text-aubergine-700">شكراً لزيارتكم — سفرة تليق بضيوفك</p>
                 <div class="pattern h-1.5 bg-apricot-400"></div>
                 <div class="pattern h-14" style="background-image: url('/brand/pattern.png'); background-size: 56px 56px"></div>

@@ -15,6 +15,7 @@ import { computed, reactive } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import { cents, moneyFromCents, normalize, quantity as formatQuantity } from './format';
+import { verifyCodeFromUuid } from './verifyCode';
 import { FREQUENCIES, MAX_INSTALLMENTS, schedule } from './installments';
 
 const KEYS = {
@@ -615,6 +616,7 @@ export function printable(entry) {
         id: null,
         pending: true,
         number: tempRef(entry.id),
+        verify_code: verifyCodeFromUuid(entry.id),
         invoice_date: payload.invoice_date || localToday(new Date(entry.created_at)),
         cancelled: false,
         shop: entry.shop ?? { name: '', address: null, phone: null },

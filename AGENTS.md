@@ -23,6 +23,7 @@ Internal tool for a table-covers/furnishings brand. Admins manage shops, sellers
 - `/withdrawals` (`WithdrawalController`) is salary/commission payouts only (`salary_payouts`) with seller balances. Owner/partner withdrawals (the `withdrawals` table, the `withdrawals` figure in reports) live at `/owner-withdrawals` (`OwnerWithdrawalController`). `/expenses` is ordinary expenses only.
 - Salaries may be in SYP (`salary_currency`, `salary_entries.currency`). A seller has two balances (USD: USD salaries + commissions; SYP). A SYP payout needs `exchange_rate` (SYP per USD); `salary_payouts.amount` is always USD, with `syp_amount` beside it. Reports count USD salaries when accrued and SYP salaries when paid. Everything else is USD.
 - The customer print copy (`invoices/Print`) is in SYP only: the user enters the rate before printing (remembered per device, not stored on the invoice); conversion is display-only.
+- Every invoice has a unique 12-digit `verify_code` (model `creating` hook; derived from `client_uuid` when present so offline prints match: `App\Support\VerifyCode` = `resources/js/lib/verifyCode.js`). It is printed as a Code 128 barcode and checked at `invoices.verify` by any signed-in user (no cost, profit or phone).
 - Money columns are `DECIMAL(12,2)`.
 
 ### Formulas (`app/Services/FinanceReport.php`)

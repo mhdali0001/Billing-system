@@ -50,6 +50,7 @@ class InvoiceController extends Controller
             $like = '%'.addcslashes($search, '%_\\').'%';
             $query->where(fn ($q) => $q
                 ->where('number', 'like', $like)
+                ->orWhere('verify_code', 'like', $like)
                 ->orWhere('customer_name', 'like', $like)
                 ->orWhere('customer_phone', 'like', $like)
                 ->orWhereHas('items', fn ($items) => $items->where('product_name', 'like', $like)));

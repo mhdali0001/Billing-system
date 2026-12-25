@@ -192,7 +192,7 @@ function restore() {
             <p class="flex items-start gap-1.5 px-1 text-xs leading-5 text-aubergine-400">
                 <Icon name="info" class="mt-0.5 h-3.5 w-3.5" />
                 <span>
-                    أُنشئت بواسطة <bdi>{{ invoice.created_by ?? '—' }}</bdi> · <bdi dir="ltr" class="whitespace-nowrap">{{ invoice.created_at }}</bdi>
+                    رمز التحقق <bdi dir="ltr" class="font-semibold tabular-nums">{{ invoice.verify_code }}</bdi> · أُنشئت بواسطة <bdi>{{ invoice.created_by ?? '—' }}</bdi> · <bdi dir="ltr" class="whitespace-nowrap">{{ invoice.created_at }}</bdi>
                     <template v-if="invoice.updated_at"> · آخر تعديل <bdi dir="ltr" class="whitespace-nowrap">{{ invoice.updated_at }}</bdi></template>
                 </span>
             </p>

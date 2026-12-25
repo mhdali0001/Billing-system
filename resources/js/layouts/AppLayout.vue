@@ -99,6 +99,7 @@ const groups = computed(() =>
                   items: [
                       { label: 'الفواتير', route: 'invoices.index', icon: 'invoice', patterns: ['invoices.*'] },
                       { label: 'الأقساط', route: 'installments.index', icon: 'calendar', patterns: ['installments.*'] },
+                      { label: 'تحقق من فاتورة', route: 'invoices.verify', icon: 'eye', patterns: ['invoices.verify'] },
                       { label: 'المحلات', route: 'shops.index', icon: 'shop', patterns: ['shops.*'] },
                   ],
               },
@@ -123,6 +124,7 @@ const groups = computed(() =>
                       { label: 'ملخصي', route: 'seller.summary', icon: 'chart', patterns: ['seller.summary'] },
                       { label: 'فواتيري', route: 'invoices.index', icon: 'invoice', patterns: ['invoices.*'] },
                       { label: 'الأقساط', route: 'installments.index', icon: 'calendar', patterns: ['installments.*'] },
+                      { label: 'تحقق من فاتورة', route: 'invoices.verify', icon: 'eye', patterns: ['invoices.verify'] },
                       { label: 'مصاريفي', route: 'expenses.index', icon: 'cash', patterns: ['expenses.*'] },
                       { label: 'راتبي', route: 'salary.mine', icon: 'wallet', patterns: ['salary.*'] },
                   ],

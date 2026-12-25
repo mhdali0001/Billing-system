@@ -296,4 +296,31 @@ class InvoiceTest extends TestCase
                 ->where('invoice.profit', '61.23')
                 ->where('invoice.items.0.unit_cost', '37.77'));
     }
+
+    public function test_each_invoice_has_a_unique_code_that_verifies_it(): void
+    {
+        $seller = \App\Models\User::factory()->create();
+        $shop = \App\Models\Shop::factory()->create();
+        $seller->shops()->attach($shop);
+        $uuid = '0d9c5b7e-1111-4222-8333-944455556666';
+        $data = ['shop_id' => $shop->id, 'items' => [['product_name' => 'غطاء', 'quantity' => 1, 'unit_price' => '10', 'unit_cost' => '4']]];
+
+        $this->actingAs($seller)->post(route('invoices.store'), $data + ['client_uuid' => $uuid])->assertSessionHasNoErrors();
+        $this->actingAs($seller)->post(route('invoices.store'), $data)->assertSessionHasNoErrors();
+
+        [$first, $second] = \App\Models\Invoice::orderBy('id')->get()->all();
+        $this->assertSame(\App\Support\VerifyCode::fromUuid($uuid), $first->verify_code);
+        $this->assertMatchesRegularExpression('/^\d{12}$/', $second->verify_code);
+        $this->assertNotSame($first->verify_code, $second->verify_code);
+
+        $other = \App\Models\User::factory()->create();
+        $this->actingAs($other)->get(route('invoices.verify', ['code' => $first->verify_code]))
+            ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+                ->component('invoices/Verify')
+                ->where('invoice.number', $first->number)
+                ->where('invoice.can_view', false)
+                ->missing('invoice.profit'));
+        $this->actingAs($other)->get(route('invoices.verify', ['code' => '000000000001']))
+            ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->where('invoice', null));
+    }
 }

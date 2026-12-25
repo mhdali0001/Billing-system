@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\VerifyCode;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
-    'number', 'year', 'sequence', 'shop_id', 'user_id', 'customer_name', 'customer_phone',
+    'number', 'verify_code', 'year', 'sequence', 'shop_id', 'user_id', 'customer_name', 'customer_phone',
     'invoice_date', 'subtotal', 'discount', 'total', 'total_cost', 'profit', 'commission_rate', 'commission',
     'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'notes', 'created_by',
     'client_uuid', 'offline_created_at',
@@ -17,6 +18,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Invoice extends Model
 {
+    protected static function booted(): void
+    {
+        // يُولَّد مرة واحدة عند الإنشاء ولا يتغير
+        static::creating(function (Invoice $invoice) {
+            $code = $invoice->client_uuid ? VerifyCode::fromUuid($invoice->client_uuid) : VerifyCode::random();
+            while (static::query()->where('verify_code', $code)->exists()) {
+                $code = VerifyCode::random();
+            }
+            $invoice->verify_code = $code;
+        });
+    }
+
     public const STATUS_ACTIVE = 'active';
 
     public const STATUS_CANCELLED = 'cancelled';
