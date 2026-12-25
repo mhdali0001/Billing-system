@@ -33,6 +33,9 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'commission_rate' => 'decimal:2',
+            'salary_amount' => 'decimal:2',
+            'salary_starts_on' => 'date',
+            'salary_accrued_until' => 'date',
         ];
     }
 

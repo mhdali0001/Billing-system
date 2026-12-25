@@ -15,6 +15,7 @@ const props = defineProps({
     // نسبة العمولة الحالية (يحددها المدير). عمولة كل فاتورة محسوبة بنسبتك يوم إصدارها.
     commissionRate: { type: Number, default: 0 },
     shops: { type: Array, default: () => [] },
+    balance: { type: Number, default: 0 },
     latest: { type: Array, default: () => [] },
 });
 
@@ -41,6 +42,14 @@ const subtitle = computed(() => (props.shops.length ? `محلاتك: ${props.sho
         </div>
         <div v-else class="text-aubergine-600">لم تُحدَّد لك نسبة عمولة حالياً. يحددها المدير.</div>
     </div>
+
+    <Link :href="route('salary.mine')" class="card mb-6 flex items-center justify-between gap-3 px-5 py-4">
+        <span class="flex items-center gap-3 text-sm font-semibold text-aubergine-800">
+            <span class="icon-chip icon-chip-green h-9 w-9" aria-hidden="true"><Icon name="wallet" /></span>
+            رصيدي المتاح للسحب (راتب + عمولة)
+        </span>
+        <Money :value="balance" tone class="text-xl font-semibold" />
+    </Link>
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div class="card flex flex-col p-6 sm:col-span-2 lg:col-span-1">

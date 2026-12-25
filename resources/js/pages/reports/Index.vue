@@ -48,7 +48,7 @@ const print = () => window.print();
     <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat label="المبيعات" :value="summary.sales" :hint="`${number(summary.invoices_count)} فاتورة · خصومات ${money(summary.discounts)}`" icon="bag" />
         <Stat label="الربح الإجمالي" :value="summary.gross_profit" tone :hint="`تكلفة البضاعة ${money(summary.cost)}`" icon="trending" chip="green" />
-        <Stat label="صافي الربح" :value="summary.net_profit" tone :hint="`بعد العمولات ${money(summary.commissions)} والمصاريف ${money(summary.expenses)}`" icon="wallet" chip="solid" />
+        <Stat label="صافي الربح" :value="summary.net_profit" tone :hint="`بعد العمولات ${money(summary.commissions)} والرواتب ${money(summary.salaries)} والمصاريف ${money(summary.expenses)}`" icon="wallet" chip="solid" />
         <Stat label="المتبقي بعد السحوبات" :value="summary.balance" tone :hint="`السحوبات ${money(summary.withdrawals)}`" icon="withdraw" chip="apricot" />
     </div>
 

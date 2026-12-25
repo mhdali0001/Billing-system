@@ -8,6 +8,7 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\OfflineInvoiceController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SalaryController;
 use App\Http\Controllers\SellerSummaryController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\UserController;
@@ -48,6 +49,10 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::get('/my-summary', SellerSummaryController::class)->name('seller.summary');
 
+    // راتب البائع ومستحقاته والسحب منها
+    Route::get('/my-salary', [SalaryController::class, 'mine'])->name('salary.mine');
+    Route::post('/my-salary/withdraw', [SalaryController::class, 'withdraw'])->name('salary.withdraw');
+
     // المصاريف: البائع يسجّل مصاريف محلاته ويرى ما سجّله (التعديل والحذف للمدير فقط)
     Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
     Route::get('/expenses/create', [ExpenseController::class, 'create'])->name('expenses.create');
@@ -68,6 +73,12 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         Route::resource('users', UserController::class)->except('show');
         Route::patch('/users/{user}/toggle', [UserController::class, 'toggle'])->name('users.toggle');
+
+        Route::get('/salaries', [SalaryController::class, 'index'])->name('salaries.index');
+        Route::get('/salaries/{user}', [SalaryController::class, 'show'])->name('salaries.show');
+        Route::put('/salaries/{user}', [SalaryController::class, 'update'])->name('salaries.update');
+        Route::post('/salaries/{user}/payouts', [SalaryController::class, 'pay'])->name('salaries.pay');
+        Route::delete('/salary-payouts/{payout}', [SalaryController::class, 'destroyPayout'])->name('salary-payouts.destroy');
 
         Route::get('/expense-categories', [ExpenseCategoryController::class, 'index'])->name('expense-categories.index');
         Route::post('/expense-categories', [ExpenseCategoryController::class, 'store'])->name('expense-categories.store');

@@ -6,6 +6,7 @@ use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
+use App\Models\SalaryEntry;
 use App\Models\Shop;
 use App\Models\User;
 use App\Models\Withdrawal;
@@ -18,14 +19,15 @@ use Illuminate\Support\Facades\DB;
  * الحسابات المالية:
  *   المبيعات          = مجموع الفواتير غير الملغاة
  *   الربح الإجمالي    = المبيعات − تكلفة البضاعة
- *   صافي الربح        = الربح الإجمالي − عمولات البائعين − المصاريف
+ *   صافي الربح        = الربح الإجمالي − عمولات البائعين − الرواتب − المصاريف
+ *   (الرواتب غير مرتبطة بمحل، فتدخل في الأرقام العامة فقط)
  *   (عمولة كل فاتورة محفوظة فيها: نسبة البائع وقت إنشائها × ربحها)
  *   الرصيد بعد السحب  = صافي الربح − السحوبات
  */
 class FinanceReport
 {
     /**
-     * @return array{invoices_count: int, sales: float, cost: float, gross_profit: float, commissions: float, discounts: float, expenses: float, net_profit: float, withdrawals: float, balance: float}
+     * @return array{invoices_count: int, sales: float, cost: float, gross_profit: float, commissions: float, salaries: float, discounts: float, expenses: float, net_profit: float, withdrawals: float, balance: float}
      */
     public function summary(DateRange $range, ?int $shopId = null): array
     {
@@ -54,6 +56,8 @@ class FinanceReport
             ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
             ->sum('amount');
 
+        $salaries = $shopId ? 0.0 : $this->salariesTotal($bounds);
+
         return $this->compose(
             (int) $sales->invoices_count,
             (float) $sales->sales,
@@ -63,13 +67,14 @@ class FinanceReport
             $expenses,
             $withdrawals,
             (float) $sales->discounts,
+            $salaries,
         );
     }
 
     /**
      * أرباح كل محل خلال الفترة، مع المصاريف العامة غير المرتبطة بمحل.
      *
-     * @return array{rows: Collection<int, array<string, mixed>>, general_expenses: float}
+     * @return array{rows: Collection<int, array<string, mixed>>, general_expenses: float, salaries: float}
      */
     public function byShop(DateRange $range): array
     {
@@ -126,7 +131,11 @@ class FinanceReport
             ->whereNull('shop_id')
             ->sum('amount');
 
-        return ['rows' => $rows, 'general_expenses' => round($general, 2)];
+        return [
+            'rows' => $rows,
+            'general_expenses' => round($general, 2),
+            'salaries' => round($this->salariesTotal($bounds), 2),
+        ];
     }
 
     /**
@@ -281,12 +290,21 @@ class FinanceReport
         ];
     }
 
-    /**
-     * @return array{invoices_count: int, sales: float, cost: float, gross_profit: float, commissions: float, discounts: float, expenses: float, net_profit: float, withdrawals: float, balance: float}
-     */
-    private function compose(int $count, float $sales, float $cost, float $grossProfit, float $commissions, float $expenses, float $withdrawals, float $discounts = 0): array
+    /** @param  array<int, string>  $bounds */
+    private function salariesTotal(array $bounds): float
     {
-        $net = round($grossProfit - $commissions - $expenses, 2);
+        app(SalaryService::class)->accrueAll();
+
+        // الراتب يُحسب على الفترة التي تنتهي فيها مدته
+        return (float) SalaryEntry::query()->whereBetween('period_end', $bounds)->sum('amount');
+    }
+
+    /**
+     * @return array{invoices_count: int, sales: float, cost: float, gross_profit: float, commissions: float, salaries: float, discounts: float, expenses: float, net_profit: float, withdrawals: float, balance: float}
+     */
+    private function compose(int $count, float $sales, float $cost, float $grossProfit, float $commissions, float $expenses, float $withdrawals, float $discounts = 0, float $salaries = 0): array
+    {
+        $net = round($grossProfit - $commissions - $salaries - $expenses, 2);
 
         return [
             'invoices_count' => $count,
@@ -294,6 +312,7 @@ class FinanceReport
             'cost' => round($cost, 2),
             'gross_profit' => round($grossProfit, 2),
             'commissions' => round($commissions, 2),
+            'salaries' => round($salaries, 2),
             'discounts' => round($discounts, 2),
             'expenses' => round($expenses, 2),
             'net_profit' => $net,

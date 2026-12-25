@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SalaryEntry;
+use App\Models\SalaryPayout;
 use App\Models\Shop;
 use App\Models\User;
+use App\Services\SalaryService;
 use App\Support\Digits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -108,7 +111,7 @@ class UserController extends Controller
             return back()->withInput()->with('error', 'يجب أن يبقى مدير واحد فعّال على الأقل.');
         }
 
-        $user->update($data);
+        $this->changeStatus($user, fn () => $user->update($data));
         $user->shops()->sync($user->isSeller() ? ($data['shop_ids'] ?? []) : []);
 
         return redirect()->route('users.index')->with('success', "تم حفظ تعديلات «{$user->name}».");
@@ -124,7 +127,7 @@ class UserController extends Controller
             return back()->with('error', 'يجب أن يبقى مدير واحد فعّال على الأقل.');
         }
 
-        $user->update(['is_active' => ! $user->is_active]);
+        $this->changeStatus($user, fn () => $user->update(['is_active' => ! $user->is_active]));
 
         return back()->with('success', $user->is_active
             ? "تم تفعيل حساب «{$user->name}»."
@@ -141,6 +144,11 @@ class UserController extends Controller
             return back()->with('error', "لا يمكن حذف «{$user->name}» لأن له فواتير مسجلة. يمكنك تعطيل الحساب بدلاً من ذلك.");
         }
 
+        if (SalaryEntry::query()->where('user_id', $user->id)->exists()
+            || SalaryPayout::query()->where('user_id', $user->id)->exists()) {
+            return back()->with('error', "لا يمكن حذف «{$user->name}» لأن له رواتب أو سحوبات مسجلة. يمكنك تعطيل الحساب بدلاً من ذلك.");
+        }
+
         if ($user->isAdmin() && $user->is_active && $this->isLastActiveAdmin($user)) {
             return back()->with('error', 'يجب أن يبقى مدير واحد فعّال على الأقل.');
         }
@@ -149,6 +157,20 @@ class UserController extends Controller
         $user->delete();
 
         return redirect()->route('users.index')->with('success', "تم حذف حساب «{$name}».");
+    }
+
+    /** ما استُحق من راتب يُسجَّل قبل التغيير، وفترة التعطيل لا يُستحق عنها شيء. */
+    private function changeStatus(User $user, \Closure $change): void
+    {
+        $salaries = app(SalaryService::class);
+        $wasSelling = $user->isSeller() && $user->is_active;
+
+        $salaries->accrue($user);
+        $change();
+
+        if (! $wasSelling && $user->isSeller() && $user->is_active) {
+            $salaries->skipToToday($user);
+        }
     }
 
     private function isLastActiveAdmin(User $user): bool

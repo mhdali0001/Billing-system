@@ -1,5 +1,5 @@
 <script setup>
-// جدول أرباح المحلات. byShop: { rows, general_expenses } · range: ناتج DateRange::toArray()
+// جدول أرباح المحلات. byShop: { rows, general_expenses, salaries } · range: ناتج DateRange::toArray()
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { cents, number } from '@/lib/format';
@@ -13,6 +13,7 @@ const props = defineProps({
 
 const rows = computed(() => props.byShop.rows ?? []);
 const general = computed(() => Number(props.byShop.general_expenses) || 0);
+const salaries = computed(() => Number(props.byShop.salaries) || 0);
 
 // المجاميع بالسنت حتى لا تظهر فروق الفاصلة العائمة
 const totals = computed(() => {
@@ -21,7 +22,7 @@ const totals = computed(() => {
     const commissions = sum('commissions');
     const expenses = sum('expenses') + cents(general.value);
     const withdrawals = sum('withdrawals');
-    const netProfit = grossProfit - commissions - expenses;
+    const netProfit = grossProfit - commissions - cents(salaries.value) - expenses;
 
     return {
         invoices_count: rows.value.reduce((total, row) => total + (Number(row.invoices_count) || 0), 0),
@@ -86,6 +87,13 @@ const totals = computed(() => {
                     <td class="num"><Money :value="-general" tone /></td>
                     <td class="num text-aubergine-400">—</td>
                     <td class="num"><Money :value="-general" tone /></td>
+                </tr>
+                <tr v-if="salaries > 0">
+                    <td class="whitespace-nowrap text-aubergine-600">رواتب البائعين</td>
+                    <td v-for="n in 5" :key="n" class="num text-aubergine-400">—</td>
+                    <td class="num"><Money :value="-salaries" tone /></td>
+                    <td class="num text-aubergine-400">—</td>
+                    <td class="num"><Money :value="-salaries" tone /></td>
                 </tr>
             </tbody>
             <tfoot>

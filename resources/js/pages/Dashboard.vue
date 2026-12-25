@@ -127,6 +127,10 @@ const monthDay = (ymd) => ymd.slice(5).replace('-', '/');
                     <dd class="text-aubergine-600 tabular-nums"><Money :value="-summary.commissions" /></dd>
                 </div>
                 <div class="flex justify-between">
+                    <dt class="text-aubergine-600">− رواتب البائعين</dt>
+                    <dd class="text-aubergine-600 tabular-nums"><Money :value="-summary.salaries" /></dd>
+                </div>
+                <div class="flex justify-between">
                     <dt class="text-aubergine-600">− المصاريف</dt>
                     <dd class="text-aubergine-600 tabular-nums"><Money :value="-summary.expenses" /></dd>
                 </div>

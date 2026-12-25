@@ -8,7 +8,7 @@ namespace App\Http\Presenters;
 final class ReportPresenter
 {
     /**
-     * @param  array{rows: \Illuminate\Support\Collection<int, array<string, mixed>>, general_expenses: float}  $byShop
+     * @param  array{rows: \Illuminate\Support\Collection<int, array<string, mixed>>, general_expenses: float, salaries: float}  $byShop
      * @return array<string, mixed>
      */
     public static function byShop(array $byShop): array
@@ -23,6 +23,7 @@ final class ReportPresenter
                 ],
             ])->values(),
             'general_expenses' => $byShop['general_expenses'],
+            'salaries' => $byShop['salaries'],
         ];
     }
 
