@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import Icon from '@/components/Icon.vue';
+import InstallmentPlan from '@/components/InstallmentPlan.vue';
 import InvoiceStatus from '@/components/InvoiceStatus.vue';
 import Money from '@/components/Money.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -11,6 +12,7 @@ import { isolate, rate } from '@/lib/format';
 const props = defineProps({
     invoice: { type: Object, required: true },
     can: { type: Object, default: () => ({}) },
+    plan: { type: Object, default: null },
 });
 
 const page = usePage();
@@ -107,6 +109,8 @@ function restore() {
                 </div>
             </section>
 
+            <InstallmentPlan v-if="plan" :invoice="invoice" :plan="plan" />
+
             <section class="card overflow-hidden">
                 <div class="card-header">
                     <h2 class="card-title"><Icon name="tag" /> المنتجات</h2>
@@ -172,6 +176,9 @@ function restore() {
                 </button>
                 <form v-show="cancelOpen" id="cancel-form" class="mt-4 space-y-3" @submit.prevent="submitCancel">
                     <p class="text-xs leading-5 text-aubergine-500">الفاتورة الملغاة تبقى مسجلة للمراجعة لكنها لا تدخل في المبيعات والأرباح. يمكن استعادتها لاحقاً.</p>
+                    <p v-if="plan && plan.paid > 0" class="text-xs leading-5 font-semibold text-loss-700">
+                        حُصّل من الزبون <Money :value="plan.paid" />. إن كان سيُعاد إليه فأعده يدوياً، فالإلغاء لا يسجّل ردّ المبلغ.
+                    </p>
                     <div>
                         <label for="cancel_reason" class="label">سبب الإلغاء <span class="label-optional">(اختياري)</span></label>
                         <input id="cancel_reason" v-model="cancelForm.cancel_reason" type="text" maxlength="255"

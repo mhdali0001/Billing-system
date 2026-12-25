@@ -26,6 +26,11 @@ class OfflineInvoiceRequest extends InvoiceRequest
         ];
     }
 
+    protected function saleDate(): string
+    {
+        return $this->user()->isAdmin() ? parent::saleDate() : $this->enteredAt()->toDateString();
+    }
+
     /**
      * @return array<string, mixed>
      */

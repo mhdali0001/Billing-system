@@ -15,6 +15,7 @@ const props = defineProps({
     shopId: { type: Number, default: null },
     shops: { type: Array, required: true },
     summary: { type: Object, required: true },
+    receivables: { type: Object, required: true },
     byShop: { type: Object, required: true },
     sellers: { type: Array, required: true },
     products: { type: Array, required: true },
@@ -51,6 +52,13 @@ const print = () => window.print();
         <Stat label="صافي الربح" :value="summary.net_profit" tone :hint="`بعد العمولات ${money(summary.commissions)} والرواتب ${money(summary.salaries)} والمصاريف ${money(summary.expenses)}`" icon="wallet" chip="solid" />
         <Stat label="المتبقي بعد السحوبات" :value="summary.balance" tone :hint="`السحوبات ${money(summary.withdrawals)}`" icon="withdraw" chip="apricot" />
     </div>
+
+    <p v-if="receivables.outstanding > 0" class="alert alert-warning mt-6">
+        <span>
+            أقساط غير محصّلة حتى اليوم: <bdi dir="ltr" class="font-semibold">{{ money(receivables.outstanding) }}</bdi>،
+            منها متأخر <bdi dir="ltr" class="font-semibold">{{ money(receivables.overdue) }}</bdi>. الأرباح أعلاه تشمل مبالغ لم تُقبض بعد.
+        </span>
+    </p>
 
     <section class="card mt-6 overflow-hidden">
         <div class="card-header"><h2 class="card-title"><Icon name="shop" /> أرباح المحلات</h2></div>

@@ -93,6 +93,7 @@ const filtered = computed(() => ['q', 'status', 'user_id', 'shop_id'].some((key)
                             <td>
                                 <Link :href="route('invoices.show', invoice.id)" class="font-semibold whitespace-nowrap tabular-nums text-aubergine-700 hover:underline">{{ invoice.number }}</Link>
                                 <span v-if="invoice.cancelled" class="ms-1 text-xs font-semibold text-loss-700 @4xl:hidden">ملغاة</span>
+                                <span v-else-if="invoice.installment" class="badge ms-1" :class="invoice.remaining > 0 ? 'badge-apricot' : 'badge-green'">تقسيط</span>
                                 <!-- عندما تضيق البطاقة: التاريخ والزبون (والمحل والبائع للمدير) تحت الرقم بدل أعمدة مستقلة -->
                                 <div class="mt-1 text-xs text-aubergine-500 @xl:hidden">
                                     <bdi dir="ltr" class="tabular-nums">{{ shortDate(invoice.invoice_date, $page.props.today) }}</bdi>

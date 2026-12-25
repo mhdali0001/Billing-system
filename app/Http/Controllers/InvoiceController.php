@@ -7,6 +7,7 @@ use App\Http\Requests\InvoiceRequest;
 use App\Models\Invoice;
 use App\Models\Shop;
 use App\Models\User;
+use App\Services\InstallmentService;
 use App\Services\InvoiceService;
 use App\Support\DateRange;
 use Illuminate\Http\RedirectResponse;
@@ -141,6 +142,7 @@ class InvoiceController extends Controller
 
         return Inertia::render('invoices/Show', [
             'invoice' => InvoicePresenter::detail($invoice),
+            'plan' => $invoice->isInstallment() ? InvoicePresenter::plan($invoice, app(InstallmentService::class)) : null,
             'can' => [
                 'update' => $user->can('update', $invoice),
                 'cancel' => $user->can('cancel', $invoice),
@@ -190,7 +192,7 @@ class InvoiceController extends Controller
     {
         Gate::authorize('update', $invoice);
 
-        $this->service->update($invoice, $request->invoiceData());
+        $this->service->update($invoice, $request->invoiceData(), $request->user());
 
         return redirect()
             ->route('invoices.show', $invoice)

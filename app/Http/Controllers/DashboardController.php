@@ -7,6 +7,7 @@ use App\Http\Presenters\ReportPresenter;
 use App\Models\Invoice;
 use App\Models\Shop;
 use App\Services\FinanceReport;
+use App\Services\InstallmentService;
 use App\Support\DateRange;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -28,6 +29,7 @@ class DashboardController extends Controller
             'shopId' => $shopId,
             'shops' => Shop::query()->orderBy('name')->get(['id', 'name', 'is_active']),
             'summary' => $report->summary($range, $shopId),
+            'receivables' => app(InstallmentService::class)->receivables($shopId),
             'today' => $report->summary(DateRange::forPeriod('today'), $shopId),
             'timeline' => [
                 'unit' => $timeline['unit'],

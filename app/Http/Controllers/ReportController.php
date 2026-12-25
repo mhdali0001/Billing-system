@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Presenters\ReportPresenter;
 use App\Models\Shop;
 use App\Services\FinanceReport;
+use App\Services\InstallmentService;
 use App\Support\DateRange;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -22,6 +23,7 @@ class ReportController extends Controller
             'shopId' => $shopId,
             'shops' => Shop::query()->orderBy('name')->get(['id', 'name', 'is_active']),
             'summary' => $report->summary($range, $shopId),
+            'receivables' => app(InstallmentService::class)->receivables($shopId),
             'byShop' => ReportPresenter::byShop($report->byShop($range)),
             'sellers' => ReportPresenter::bySeller($report->bySeller($range, $shopId)),
             'products' => $report->topProducts($range, $shopId)->map(fn ($row) => [

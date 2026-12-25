@@ -10,7 +10,7 @@ import { computed, onMounted } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import Icon from '@/components/Icon.vue';
 import Money from '@/components/Money.vue';
-import { cents, isolate } from '@/lib/format';
+import { cents, isolate, slashDate } from '@/lib/format';
 
 const props = defineProps({
     invoice: { type: Object, required: true },
@@ -124,6 +124,23 @@ onMounted(async () => {
                             <dd class="text-xl font-semibold tabular-nums"><Money :value="invoice.total" /></dd>
                         </div>
                     </dl>
+                </div>
+
+                <div v-if="invoice.plan" class="mt-6">
+                    <div class="flex flex-wrap justify-between gap-2 border-b-2 border-aubergine-700 pb-2 text-sm font-semibold text-aubergine-700">
+                        <span>البيع بالتقسيط ({{ invoice.plan.frequency }})</span>
+                        <span>المدفوع <Money :value="invoice.plan.paid" /> · المتبقي <Money :value="invoice.plan.remaining" /></span>
+                    </div>
+                    <table class="w-full text-sm">
+                        <tbody>
+                            <tr v-for="row in invoice.plan.installments" :key="row.sequence" class="border-b border-aubergine-100">
+                                <td class="py-1.5">قسط {{ row.sequence }}</td>
+                                <td class="py-1.5 tabular-nums"><bdi dir="ltr">{{ slashDate(row.due_date) }}</bdi></td>
+                                <td class="py-1.5 text-end tabular-nums"><Money :value="row.amount" /></td>
+                                <td class="py-1.5 text-end text-xs text-aubergine-500">{{ row.status === 'paid' ? 'مسدد' : row.paid > 0 ? 'مسدد جزئياً' : '' }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
 
                 <p v-if="invoice.notes" class="mt-4 text-sm text-aubergine-600">ملاحظات: <bdi class="whitespace-pre-line">{{ invoice.notes }}</bdi></p>

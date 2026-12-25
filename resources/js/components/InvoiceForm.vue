@@ -13,7 +13,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useForm, usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import Icon from './Icon.vue';
-import { cents, moneyFromCents, normalize } from '@/lib/format';
+import { cents, moneyFromCents, normalize, slashDate } from '@/lib/format';
+import { FREQUENCIES, MAX_INSTALLMENTS, addPeriods, schedule } from '@/lib/installments';
 import {
     SUBMIT_TIMEOUT,
     entryTotal,
@@ -91,6 +92,11 @@ const data = {
     customer_phone: props.invoice?.customer_phone ?? '',
     discount: props.invoice?.discount ?? '',
     notes: props.invoice?.notes ?? '',
+    payment_type: props.invoice?.payment_type ?? 'cash',
+    down_payment: props.invoice?.down_payment ?? '',
+    installments_count: props.invoice?.installments_count ?? '',
+    installment_frequency: props.invoice?.installment_frequency ?? 'monthly',
+    first_due_date: props.invoice?.first_due_date ?? '',
     items: (props.invoice?.items?.length ? props.invoice.items : [{}]).map(toItem),
 };
 if (isAdmin) {
@@ -129,6 +135,26 @@ const discountCents = computed(() => cents(form.discount));
 const discountTooBig = computed(() => discountCents.value > subtotal.value);
 const total = computed(() => subtotal.value - Math.min(Math.max(discountCents.value, 0), subtotal.value));
 const profit = computed(() => total.value - totalCost.value);
+
+// ---------- التقسيط ----------
+
+const installment = computed(() => form.payment_type === 'installment');
+const saleDate = () => (isAdmin && form.invoice_date) || page.props.today || localToday();
+const remaining = computed(() => total.value - cents(form.down_payment));
+const preview = computed(() =>
+    installment.value ? schedule(remaining.value, Number(normalize(form.installments_count)), form.installment_frequency, form.first_due_date) : [],
+);
+
+function choosePayment(type) {
+    form.payment_type = type;
+    form.clearErrors('payment_type', 'down_payment', 'installments_count', 'first_due_date', 'customer_name', 'customer_phone');
+    if (type === 'installment' && !form.first_due_date) form.first_due_date = addPeriods(saleDate(), 1, form.installment_frequency);
+}
+
+// تغيير الدورية يقترح أول قسط بعد أسبوع أو شهر
+function chooseFrequency() {
+    form.first_due_date = addPeriods(saleDate(), 1, form.installment_frequency);
+}
 
 function chooseShop() {
     form.clearErrors('shop_id');
@@ -420,6 +446,11 @@ function startNewInvoice() {
     form.discount = '';
     form.notes = '';
     notesOpen.value = false;
+    form.payment_type = 'cash';
+    form.down_payment = '';
+    form.installments_count = '';
+    form.installment_frequency = 'monthly';
+    form.first_due_date = '';
     form.items = [blankItem()];
     nextTick(() => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -449,6 +480,11 @@ function loadDraft(id) {
     form.customer_phone = payload.customer_phone ?? '';
     form.discount = payload.discount ?? '';
     form.notes = payload.notes ?? '';
+    form.payment_type = payload.payment_type ?? 'cash';
+    form.down_payment = payload.down_payment ?? '';
+    form.installments_count = payload.installments_count ?? '';
+    form.installment_frequency = payload.installment_frequency ?? 'monthly';
+    form.first_due_date = payload.first_due_date ?? '';
     notesOpen.value = !!form.notes;
     form.items = (payload.items?.length ? payload.items : [{}]).map(toItem);
     if (isAdmin) {
@@ -768,10 +804,60 @@ const saveIcon = computed(() => (isNew && !offline.online ? 'offline' : 'check')
                     </div>
                 </section>
 
-                <!-- الزبون والملاحظات: كلها اختيارية -->
+                <!-- طريقة الدفع -->
+                <section class="card p-4 sm:px-6 sm:py-5">
+                    <fieldset>
+                        <legend class="label">طريقة الدفع</legend>
+                        <div class="flex gap-2">
+                            <button type="button" class="chip h-[42px] flex-1 justify-center sm:flex-none sm:px-6" :class="{ 'chip-on': !installment }" :aria-pressed="!installment" @click="choosePayment('cash')">نقدي</button>
+                            <button type="button" class="chip h-[42px] flex-1 justify-center sm:flex-none sm:px-6" :class="{ 'chip-on': installment }" :aria-pressed="installment" @click="choosePayment('installment')">تقسيط</button>
+                        </div>
+                        <p v-if="form.errors.payment_type" class="field-error">{{ form.errors.payment_type }}</p>
+                    </fieldset>
+
+                    <div v-if="installment" class="mt-4 space-y-4">
+                        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <div>
+                                <label for="down_payment" class="label">الدفعة الأولى $</label>
+                                <input id="down_payment" v-model="form.down_payment" type="text" inputmode="decimal" dir="ltr" placeholder="0.00" :class="[field, 'text-center tabular-nums', form.errors.down_payment && 'input-error']" @input="form.clearErrors('down_payment')" />
+                            </div>
+                            <div>
+                                <label for="installments_count" class="label">عدد الأقساط</label>
+                                <input id="installments_count" v-model="form.installments_count" type="text" inputmode="numeric" dir="ltr" :maxlength="String(MAX_INSTALLMENTS).length" :class="[field, 'text-center tabular-nums', form.errors.installments_count && 'input-error']" @input="form.clearErrors('installments_count')" />
+                            </div>
+                            <div>
+                                <label for="installment_frequency" class="label">الدورية</label>
+                                <select id="installment_frequency" v-model="form.installment_frequency" :class="field" @change="chooseFrequency">
+                                    <option v-for="(label, value) in FREQUENCIES" :key="value" :value="value">{{ label }}</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="first_due_date" class="label">أول قسط</label>
+                                <input id="first_due_date" v-model="form.first_due_date" type="date" :class="[field, form.errors.first_due_date && 'input-error']" @input="form.clearErrors('first_due_date')" />
+                            </div>
+                        </div>
+                        <p v-for="name in ['down_payment', 'installments_count', 'installment_frequency', 'first_due_date'].filter((key) => form.errors[key])" :key="name" class="field-error mt-0">{{ form.errors[name] }}</p>
+
+                        <div class="rounded-2xl bg-kils px-4 py-3 text-sm ring-1 ring-aubergine-100/70 ring-inset">
+                            <div class="flex justify-between font-semibold">
+                                <span>المبلغ المقسّط</span>
+                                <span dir="ltr" class="tabular-nums">{{ moneyFromCents(Math.max(remaining, 0)) }}</span>
+                            </div>
+                            <ul v-if="preview.length" class="mt-2 max-h-48 space-y-1 overflow-y-auto text-aubergine-600">
+                                <li v-for="row in preview" :key="row.sequence" class="flex justify-between">
+                                    <span>قسط {{ row.sequence }} · <bdi dir="ltr">{{ slashDate(row.due_date) }}</bdi></span>
+                                    <span dir="ltr" class="tabular-nums">{{ moneyFromCents(row.cents) }}</span>
+                                </li>
+                            </ul>
+                            <p v-else class="hint">أدخل المنتجات وعدد الأقساط لعرض الجدول.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- الزبون والملاحظات -->
                 <section class="card grid grid-cols-2 gap-x-3 gap-y-3 p-4 sm:gap-x-4 sm:px-6 sm:py-5">
                     <div>
-                        <label for="customer_name" class="label">الزبون <span class="label-optional">(اختياري)</span></label>
+                        <label for="customer_name" class="label">الزبون <span class="label-optional">({{ installment ? 'مطلوب' : 'اختياري' }})</span></label>
                         <input
                             id="customer_name"
                             v-model="form.customer_name"
@@ -785,7 +871,7 @@ const saveIcon = computed(() => (isNew && !offline.online ? 'offline' : 'check')
                         <p v-if="form.errors.customer_name" class="field-error">{{ form.errors.customer_name }}</p>
                     </div>
                     <div>
-                        <label for="customer_phone" class="label">الهاتف <span class="label-optional">(اختياري)</span></label>
+                        <label for="customer_phone" class="label">الهاتف <span class="label-optional">({{ installment ? 'مطلوب' : 'اختياري' }})</span></label>
                         <input
                             id="customer_phone"
                             ref="phoneInput"

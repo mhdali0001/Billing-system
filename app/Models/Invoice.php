@@ -13,12 +13,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'invoice_date', 'subtotal', 'discount', 'total', 'total_cost', 'profit', 'commission_rate', 'commission',
     'status', 'cancelled_at', 'cancelled_by', 'cancel_reason', 'notes', 'created_by',
     'client_uuid', 'offline_created_at',
+    'payment_type', 'installments_count', 'installment_frequency', 'first_due_date', 'paid', 'next_due_date',
 ])]
 class Invoice extends Model
 {
     public const STATUS_ACTIVE = 'active';
 
     public const STATUS_CANCELLED = 'cancelled';
+
+    public const PAYMENT_CASH = 'cash';
+
+    public const PAYMENT_INSTALLMENT = 'installment';
 
     protected function casts(): array
     {
@@ -33,6 +38,10 @@ class Invoice extends Model
             'profit' => 'decimal:2',
             'commission_rate' => 'decimal:2',
             'commission' => 'decimal:2',
+            'first_due_date' => 'date',
+            'next_due_date' => 'date',
+            'paid' => 'decimal:2',
+            'installments_count' => 'integer',
         ];
     }
 
@@ -65,6 +74,16 @@ class Invoice extends Model
     public function wasEnteredOffline(): bool
     {
         return $this->offline_created_at !== null;
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(InvoicePayment::class)->orderBy('paid_on')->orderBy('id');
+    }
+
+    public function isInstallment(): bool
+    {
+        return $this->payment_type === self::PAYMENT_INSTALLMENT;
     }
 
     public function isCancelled(): bool

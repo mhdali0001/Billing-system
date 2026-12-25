@@ -16,6 +16,7 @@ const props = defineProps({
     shopId: { type: Number, default: null },
     shops: { type: Array, required: true },
     summary: { type: Object, required: true },
+    receivables: { type: Object, required: true },
     today: { type: Object, required: true },
     // الخادم يحذف الأيام/الأشهر التي لم تأتِ بعد
     timeline: { type: Object, required: true },
@@ -96,6 +97,14 @@ const monthDay = (ymd) => ymd.slice(5).replace('-', '/');
             فواتير اليوم <Icon name="chevron-left" class="h-3.5 w-3.5" />
         </Link>
     </section>
+
+    <Link v-if="receivables.outstanding > 0" :href="route('installments.index')" class="card mb-6 flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm">
+        <span class="font-semibold text-aubergine-800">أقساط غير محصّلة: <Money :value="receivables.outstanding" /></span>
+        <span v-if="receivables.overdue > 0" class="font-semibold text-loss-700">
+            متأخر <Money :value="receivables.overdue" /> · {{ number(receivables.overdue_count) }} فاتورة
+        </span>
+        <span class="text-xs text-aubergine-500">الأرباح تشمل هذه المبالغ وإن لم تُقبض بعد</span>
+    </Link>
 
     <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <!-- الرقم الرئيسي: صافي الربح، مع طريقة حسابه -->

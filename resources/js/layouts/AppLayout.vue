@@ -97,6 +97,7 @@ const groups = computed(() =>
                   title: 'المبيعات',
                   items: [
                       { label: 'الفواتير', route: 'invoices.index', icon: 'invoice', patterns: ['invoices.*'] },
+                      { label: 'الأقساط', route: 'installments.index', icon: 'calendar', patterns: ['installments.*'] },
                       { label: 'المحلات', route: 'shops.index', icon: 'shop', patterns: ['shops.*'] },
                   ],
               },
@@ -119,6 +120,7 @@ const groups = computed(() =>
                   items: [
                       { label: 'ملخصي', route: 'seller.summary', icon: 'chart', patterns: ['seller.summary'] },
                       { label: 'فواتيري', route: 'invoices.index', icon: 'invoice', patterns: ['invoices.*'] },
+                      { label: 'الأقساط', route: 'installments.index', icon: 'calendar', patterns: ['installments.*'] },
                       { label: 'مصاريفي', route: 'expenses.index', icon: 'cash', patterns: ['expenses.*'] },
                       { label: 'راتبي', route: 'salary.mine', icon: 'wallet', patterns: ['salary.*'] },
                   ],

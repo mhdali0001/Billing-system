@@ -3,6 +3,8 @@
 namespace App\Http\Requests;
 
 use App\Models\Invoice;
+use App\Models\InvoicePayment;
+use App\Services\InstallmentService;
 use App\Services\InvoiceService;
 use App\Support\Digits;
 use App\Support\Money;
@@ -36,6 +38,8 @@ class InvoiceRequest extends FormRequest
         $this->merge([
             'items' => $items,
             'discount' => Digits::normalize($this->input('discount')),
+            'down_payment' => Digits::normalize($this->input('down_payment')),
+            'installments_count' => Digits::normalize($this->input('installments_count')),
         ]);
     }
 
@@ -52,8 +56,14 @@ class InvoiceRequest extends FormRequest
 
         $rules = [
             'shop_id' => ['required', 'integer', Rule::in($shopIds->all())],
-            'customer_name' => ['nullable', 'string', 'max:120'],
-            'customer_phone' => ['nullable', 'string', 'max:40'],
+            // التقسيط دَين على زبون: لا بد من اسمه وهاتفه
+            'customer_name' => ['nullable', 'required_if:payment_type,installment', 'string', 'max:120'],
+            'customer_phone' => ['nullable', 'required_if:payment_type,installment', 'string', 'max:40'],
+            'payment_type' => ['nullable', Rule::in([Invoice::PAYMENT_CASH, Invoice::PAYMENT_INSTALLMENT])],
+            'down_payment' => ['exclude_unless:payment_type,installment', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999'],
+            'installments_count' => ['exclude_unless:payment_type,installment', 'required', 'integer', 'min:1', 'max:'.InstallmentService::MAX_COUNT],
+            'installment_frequency' => ['exclude_unless:payment_type,installment', 'required', Rule::in(array_keys(InstallmentService::FREQUENCIES))],
+            'first_due_date' => ['exclude_unless:payment_type,installment', 'required', 'date_format:Y-m-d'],
             'discount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999'],
             'notes' => ['nullable', 'string', 'max:1000'],
             // رمز الفاتورة الجديدة من المتصفح: يمنع تكرارها إذا أُرسلت مرتين (لا معنى له في التعديل)
@@ -93,9 +103,68 @@ class InvoiceRequest extends FormRequest
 
                 if (Money::toCents($this->input('discount')) > Money::toCents($calc['subtotal'])) {
                     $validator->errors()->add('discount', 'الخصم لا يمكن أن يكون أكبر من مجموع الفاتورة.');
+
+                    return;
                 }
+
+                $this->checkPaymentPlan($validator, Money::toCents($calc['subtotal']) - Money::toCents($this->input('discount')));
             },
         ];
+    }
+
+    private function checkPaymentPlan(Validator $validator, int $total): void
+    {
+        /** @var Invoice|null $invoice */
+        $invoice = $this->route('invoice');
+        $collected = $invoice
+            ? Money::toCents(InvoicePayment::query()->where('invoice_id', $invoice->id)->where('is_down_payment', false)->sum('amount'))
+            : 0;
+        $type = $this->input('payment_type') ?? $invoice?->payment_type;
+
+        if ($type !== Invoice::PAYMENT_INSTALLMENT) {
+            if ($collected > 0) {
+                $validator->errors()->add('payment_type', 'حُصّلت دفعات على هذه الفاتورة. احذفها قبل تحويلها إلى نقدي.');
+            }
+
+            return;
+        }
+
+        $down = $this->has('payment_type') && $this->input('payment_type') !== null
+            ? Money::toCents($this->input('down_payment'))
+            : ($invoice ? Money::toCents(InvoicePayment::query()->where('invoice_id', $invoice->id)->where('is_down_payment', true)->sum('amount')) : 0);
+
+        if ($down + $collected > $total) {
+            $validator->errors()->add('down_payment', 'إجمالي الفاتورة أقل مما دفعه الزبون.');
+
+            return;
+        }
+
+        if ($this->input('payment_type') === null) {
+            return;
+        }
+
+        if ($down >= $total) {
+            $validator->errors()->add('down_payment', 'الدفعة الأولى يجب أن تكون أقل من الإجمالي. للدفع الكامل اختر «نقدي».');
+        } elseif ($total - $down < (int) $this->input('installments_count')) {
+            $validator->errors()->add('installments_count', 'عدد الأقساط أكبر من أن يُقسَّم عليه المبلغ.');
+        }
+
+        if ($this->input('first_due_date') < $this->saleDate()) {
+            $validator->errors()->add('first_due_date', 'تاريخ أول قسط لا يسبق تاريخ الفاتورة.');
+        }
+    }
+
+    /** تاريخ البيع الذي ستُحفظ به الفاتورة */
+    protected function saleDate(): string
+    {
+        /** @var Invoice|null $invoice */
+        $invoice = $this->route('invoice');
+
+        if ($this->user()->isAdmin()) {
+            return (string) $this->input('invoice_date');
+        }
+
+        return $invoice?->invoice_date?->toDateString() ?? today()->toDateString();
     }
 
     /**
@@ -128,6 +197,11 @@ class InvoiceRequest extends FormRequest
             'discount' => 'الخصم',
             'notes' => 'الملاحظات',
             'client_uuid' => 'رمز الفاتورة',
+            'payment_type' => 'طريقة الدفع',
+            'down_payment' => 'الدفعة الأولى',
+            'installments_count' => 'عدد الأقساط',
+            'installment_frequency' => 'دورية الأقساط',
+            'first_due_date' => 'تاريخ أول قسط',
             'items' => 'المنتجات',
             'items.*.product_name' => 'اسم المنتج',
             'items.*.quantity' => 'الكمية',
@@ -143,6 +217,8 @@ class InvoiceRequest extends FormRequest
             'items.required' => 'أضف منتجاً واحداً على الأقل.',
             'items.min' => 'أضف منتجاً واحداً على الأقل.',
             'items.*.quantity.gt' => 'الكمية يجب أن تكون أكبر من صفر.',
+            'customer_name.required_if' => 'اسم الزبون مطلوب في البيع بالتقسيط.',
+            'customer_phone.required_if' => 'هاتف الزبون مطلوب في البيع بالتقسيط.',
         ];
     }
 }

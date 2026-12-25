@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\InstallmentController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\OfflineInvoiceController;
 use App\Http\Controllers\ReportController;
@@ -41,6 +42,10 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
     Route::get('/invoices/{invoice}/print', [InvoiceController::class, 'print'])->name('invoices.print');
 
+    // أقساط الزبائن: البائع يحصّل على فواتيره
+    Route::get('/installments', [InstallmentController::class, 'index'])->name('installments.index');
+    Route::post('/invoices/{invoice}/payments', [InstallmentController::class, 'store'])->name('invoices.payments.store');
+
     // فواتير حُفظت على الجهاز بدون إنترنت، يرسلها المتصفح عند عودة الاتصال (JSON)
     Route::post('/offline/invoices', [OfflineInvoiceController::class, 'store'])
         ->middleware('throttle:120,1')
@@ -67,6 +72,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::put('/invoices/{invoice}', [InvoiceController::class, 'update'])->name('invoices.update');
         Route::post('/invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
         Route::post('/invoices/{invoice}/restore', [InvoiceController::class, 'restore'])->name('invoices.restore');
+
+        Route::delete('/invoice-payments/{payment}', [InstallmentController::class, 'destroy'])->name('invoice-payments.destroy');
 
         Route::resource('shops', ShopController::class);
         Route::patch('/shops/{shop}/toggle', [ShopController::class, 'toggle'])->name('shops.toggle');

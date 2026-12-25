@@ -4,6 +4,8 @@ namespace App\Http\Presenters;
 
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
+use App\Models\InvoicePayment;
+use App\Services\InstallmentService;
 use App\Support\Money;
 
 /**
@@ -29,6 +31,8 @@ final class InvoicePresenter
             'total' => $invoice->total,
             'profit' => $invoice->profit,
             'cancelled' => $invoice->isCancelled(),
+            'installment' => $invoice->isInstallment(),
+            'remaining' => round((float) $invoice->total - (float) $invoice->paid, 2),
             'shop' => $invoice->relationLoaded('shop') ? $invoice->shop?->name : null,
             'seller' => $invoice->relationLoaded('seller') ? $invoice->seller?->name : null,
         ];
@@ -82,6 +86,35 @@ final class InvoicePresenter
     }
 
     /**
+     * خطة الأقساط والدفعات (بلا تكلفة ولا ربح، فتصلح لنسخة الزبون أيضاً).
+     *
+     * @return array<string, mixed>
+     */
+    public static function plan(Invoice $invoice, InstallmentService $installments): array
+    {
+        return [
+            'frequency' => InstallmentService::FREQUENCIES[$invoice->installment_frequency] ?? '',
+            'paid' => (float) $invoice->paid,
+            'remaining' => round((float) $invoice->total - (float) $invoice->paid, 2),
+            'installments' => array_map(fn (array $row) => [
+                'sequence' => $row['sequence'],
+                'due_date' => $row['due_date'],
+                'amount' => $row['cents'] / 100,
+                'paid' => $row['paid_cents'] / 100,
+                'status' => $row['status'],
+            ], $installments->allocation($invoice)),
+            'payments' => $invoice->payments()->with('receiver')->get()->map(fn (InvoicePayment $payment) => [
+                'id' => $payment->id,
+                'paid_on' => $payment->paid_on->toDateString(),
+                'amount' => (float) $payment->amount,
+                'down' => $payment->is_down_payment,
+                'note' => $payment->note,
+                'by' => $payment->receiver->name,
+            ])->all(),
+        ];
+    }
+
+    /**
      * نسخة الزبون المطبوعة: بلا تكلفة ولا ربح.
      *
      * @return array<string, mixed>
@@ -105,6 +138,7 @@ final class InvoicePresenter
             'subtotal' => $invoice->subtotal,
             'discount' => $invoice->discount,
             'total' => $invoice->total,
+            'plan' => $invoice->isInstallment() ? self::plan($invoice, app(InstallmentService::class)) : null,
             'items' => $invoice->items->map(fn (InvoiceItem $item) => [
                 'id' => $item->id,
                 'product_name' => $item->product_name,
@@ -135,6 +169,11 @@ final class InvoicePresenter
             'customer_phone' => $invoice->customer_phone ?? '',
             'discount' => (float) $invoice->discount > 0 ? $amount($invoice->discount) : '',
             'notes' => $invoice->notes ?? '',
+            'payment_type' => $invoice->payment_type,
+            'down_payment' => ($down = (float) $invoice->payments()->where('is_down_payment', true)->sum('amount')) > 0 ? $amount($down) : '',
+            'installments_count' => $invoice->installments_count ? (string) $invoice->installments_count : '',
+            'installment_frequency' => $invoice->installment_frequency ?? 'monthly',
+            'first_due_date' => $invoice->first_due_date?->toDateString() ?? '',
             'items' => $invoice->items->map(fn (InvoiceItem $item) => [
                 'product_name' => $item->product_name,
                 'quantity' => rtrim(rtrim($amount($item->quantity), '0'), '.'),

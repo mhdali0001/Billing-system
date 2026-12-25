@@ -13,6 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * الرصيد المستحق للبائع = رواتب الفترات المكتملة + عمولات فواتيره غير الملغاة − ما سحبه.
+ * عمولة فاتورة التقسيط تتاح بنسبة ما حُصّل من الزبون، والباقي «معلّق».
  * لا توجد مهمة مجدولة: الرواتب المستحقة تُسجَّل عند أول قراءة بعد اكتمال الفترة.
  */
 class SalaryService
@@ -121,19 +122,36 @@ class SalaryService
         $user->forceFill(['salary_starts_on' => $today, 'salary_accrued_until' => $today])->save();
     }
 
-    /** @return array{salaries: float, commissions: float, paid: float, balance: float} */
+    /** @return array{salaries: float, commissions: float, pending_commissions: float, paid: float, balance: float} */
     public function balance(User $user): array
     {
         $salaries = Money::toCents(SalaryEntry::query()->where('user_id', $user->id)->sum('amount'));
         $commissions = Money::toCents(Invoice::query()->counted()->where('user_id', $user->id)->sum('commission'));
+        $pending = $this->pendingCommissionCents($user);
+        $commissions -= $pending;
         $paid = Money::toCents(SalaryPayout::query()->where('user_id', $user->id)->sum('amount'));
 
         return [
             'salaries' => (float) Money::fromCents($salaries),
             'commissions' => (float) Money::fromCents($commissions),
+            'pending_commissions' => (float) Money::fromCents($pending),
             'paid' => (float) Money::fromCents($paid),
             'balance' => (float) Money::fromCents($salaries + $commissions - $paid),
         ];
+    }
+
+    private function pendingCommissionCents(User $user): int
+    {
+        return (int) Invoice::query()->counted()
+            ->where('user_id', $user->id)
+            ->where('payment_type', Invoice::PAYMENT_INSTALLMENT)
+            ->whereColumn('paid', '<', 'total')
+            ->get(['total', 'paid', 'commission'])
+            ->sum(function (Invoice $invoice) {
+                $commission = Money::toCents($invoice->commission);
+
+                return $commission - intdiv($commission * Money::toCents($invoice->paid), Money::toCents($invoice->total));
+            });
     }
 
     /** يسجّل سحباً لا يتجاوز الرصيد. القفل يمنع سحبين متزامنين من الرصيد نفسه. */

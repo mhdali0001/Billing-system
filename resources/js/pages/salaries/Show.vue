@@ -65,6 +65,9 @@ function destroy(row) {
         </Stat>
         <Stat label="عمولات المبيعات" :value="totals.commissions" icon="percent" chip="apricot">
             <div class="text-xs leading-5 text-aubergine-500">النسبة الحالية <bdi dir="ltr">{{ rate(seller.commission_rate) }}</bdi></div>
+            <div v-if="totals.pending_commissions > 0" class="text-xs leading-5 text-apricot-700">
+                معلّقة حتى تحصيل الأقساط: <Money :value="totals.pending_commissions" />
+            </div>
         </Stat>
         <Stat label="المسحوب" :value="totals.paid" icon="withdraw" />
     </div>

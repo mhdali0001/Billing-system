@@ -17,6 +17,8 @@ use Illuminate\Support\Str;
  */
 class InvoiceService
 {
+    public function __construct(private readonly InstallmentService $installments) {}
+
     /**
      * @param  array<int, array{product_name: string, quantity: mixed, unit_price: mixed, unit_cost: mixed}>  $items
      * @return array{items: array<int, array<string, string>>, subtotal: string, discount: string, total: string, total_cost: string, profit: string}
@@ -166,6 +168,7 @@ class InvoiceService
         ]);
 
         $invoice->items()->createMany($calc['items']);
+        $this->installments->apply($invoice, ['payment_type' => Invoice::PAYMENT_CASH, ...$data], $actor);
 
         return $invoice;
     }
@@ -173,9 +176,9 @@ class InvoiceService
     /**
      * @param  array<string, mixed>  $data
      */
-    public function update(Invoice $invoice, array $data): Invoice
+    public function update(Invoice $invoice, array $data, User $actor): Invoice
     {
-        return DB::transaction(function () use ($invoice, $data) {
+        return DB::transaction(function () use ($invoice, $data, $actor) {
             $calc = $this->calculate($data['items'], $data['discount'] ?? 0);
 
             // نفس البائع: تبقى النسبة المحفوظة في الفاتورة. بائع آخر: نسبته الحالية.
@@ -201,6 +204,7 @@ class InvoiceService
 
             InvoiceItem::query()->where('invoice_id', $invoice->id)->delete();
             $invoice->items()->createMany($calc['items']);
+            $this->installments->apply($invoice, $data, $actor);
 
             return $invoice->refresh();
         });

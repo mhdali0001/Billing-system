@@ -15,6 +15,7 @@ import { computed, reactive } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
 import { cents, moneyFromCents, normalize, quantity as formatQuantity } from './format';
+import { FREQUENCIES, MAX_INSTALLMENTS, schedule } from './installments';
 
 const KEYS = {
     outbox: 'damas.offline.outbox.v1',
@@ -223,6 +224,25 @@ export function validateForDevice(values, { isAdmin, shops, sellers, today }) {
         errors.discount = 'الخصم لا يمكن أن يكون أكبر من مجموع الفاتورة.';
     }
 
+    if (values.payment_type === 'installment') {
+        if (!String(values.customer_name ?? '').trim()) errors.customer_name = 'اسم الزبون مطلوب في البيع بالتقسيط.';
+        if (!String(values.customer_phone ?? '').trim()) errors.customer_phone = 'هاتف الزبون مطلوب في البيع بالتقسيط.';
+
+        const total = subtotal - cents(discount);
+        const down = normalize(values.down_payment);
+        const count = Number(normalize(values.installments_count));
+        if (down !== '' && !AMOUNT.test(down)) errors.down_payment = 'حقل الدفعة الأولى يجب أن يكون رقماً بخانتين عشريتين على الأكثر.';
+        else if (cents(down) >= total) errors.down_payment = 'الدفعة الأولى يجب أن تكون أقل من الإجمالي. للدفع الكامل اختر «نقدي».';
+        if (!Number.isInteger(count) || count < 1 || count > MAX_INSTALLMENTS) {
+            errors.installments_count = `عدد الأقساط من 1 إلى ${MAX_INSTALLMENTS}.`;
+        } else if (total - cents(down) < count) {
+            errors.installments_count = 'عدد الأقساط أكبر من أن يُقسَّم عليه المبلغ.';
+        }
+        const saleDate = isAdmin ? values.invoice_date : localToday();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(values.first_due_date ?? '')) errors.first_due_date = 'حقل تاريخ أول قسط مطلوب.';
+        else if (values.first_due_date < saleDate) errors.first_due_date = 'تاريخ أول قسط لا يسبق تاريخ الفاتورة.';
+    }
+
     return errors;
 }
 
@@ -251,7 +271,13 @@ export function saveToDevice(values, { id, userId, shop, sellerName }) {
         unit_price: normalize(item.unit_price),
         unit_cost: normalize(item.unit_cost),
     }));
-    const payload = { ...values, discount: normalize(values.discount), items };
+    const payload = {
+        ...values,
+        discount: normalize(values.discount),
+        down_payment: normalize(values.down_payment),
+        installments_count: normalize(values.installments_count),
+        items,
+    };
     const previous = read(KEYS.outbox).find((entry) => entry.id === id);
 
     const entry = {
@@ -566,6 +592,25 @@ export function openCreateOffline() {
 
 const decimal = (centsValue) => (centsValue / 100).toFixed(2);
 
+/** خطة أقساط فاتورة محفوظة على الجهاز، بشكل InvoicePresenter::plan */
+function devicePlan({ payload, total_cents: total }) {
+    if (payload.payment_type !== 'installment') return null;
+    const down = cents(payload.down_payment);
+    return {
+        frequency: FREQUENCIES[payload.installment_frequency] ?? '',
+        paid: down / 100,
+        remaining: (total - down) / 100,
+        installments: schedule(total - down, Number(payload.installments_count), payload.installment_frequency, payload.first_due_date).map((row) => ({
+            sequence: row.sequence,
+            due_date: row.due_date,
+            amount: row.cents / 100,
+            paid: 0,
+            status: 'upcoming',
+        })),
+        payments: [],
+    };
+}
+
 /** نسخة الزبون من فاتورة محفوظة على الجهاز (بلا تكلفة ولا ربح، مثل InvoicePresenter::printable) */
 export function printable(entry) {
     const { payload } = entry;
@@ -583,6 +628,7 @@ export function printable(entry) {
         subtotal: decimal(entry.subtotal_cents),
         discount: decimal(entry.discount_cents),
         total: decimal(entry.total_cents),
+        plan: devicePlan(entry),
         items: payload.items.map((item, index) => ({
             id: index,
             product_name: item.product_name,
