@@ -175,8 +175,13 @@ const cleanName = (name) => String(name ?? '').trim().replace(/\s+/g, ' ');
 const isAuto = (item, name) => item.auto?.[name] !== undefined && item[name] === item.auto[name];
 
 function autoNote(item) {
-    const fields = PRICE_FIELDS.filter(({ name }) => isAuto(item, name)).map(({ label }) => label);
-    return fields.length ? `${fields.join(' و')} من آخر فاتورة` : '';
+    const filled = PRICE_FIELDS.filter(({ name }) => isAuto(item, name));
+    const listed = props.lastPrices[cleanName(item.product_name)]?.listed ?? [];
+    const note = (fields, source) => (fields.length ? `${fields.map(({ label }) => label).join(' و')} ${source}` : '');
+    return [
+        note(filled.filter(({ name }) => listed.includes(name)), 'من قائمة المنتجات'),
+        note(filled.filter(({ name }) => !listed.includes(name)), 'من آخر فاتورة'),
+    ].filter(Boolean).join(' · ');
 }
 
 /**
@@ -188,7 +193,7 @@ function applyLastPrice(item) {
     const auto = {};
     for (const { name } of PRICE_FIELDS) {
         if (isAuto(item, name)) item[name] = '';
-        if (!last || !blank(item[name])) continue;
+        if (last?.[name] === undefined || !blank(item[name])) continue;
         item[name] = String(last[name]);
         auto[name] = item[name];
         clearError(form.items.indexOf(item), name);

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
+use App\Models\Product;
 use App\Models\User;
 use App\Support\Money;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -245,21 +246,25 @@ class InvoiceService
      */
     public function productSuggestions(int $limit = 400): array
     {
-        return InvoiceItem::query()
+        $used = InvoiceItem::query()
             ->select('product_name')
             ->selectRaw('COUNT(*) as uses')
             ->groupBy('product_name')
             ->orderByDesc('uses')
             ->limit($limit)
-            ->pluck('product_name')
-            ->all();
+            ->pluck('product_name');
+
+        // المستعملة أولاً (أزرار «الأكثر بيعاً»)، ثم منتجات القائمة التي لم تُبع بعد
+        return $used->concat(Product::query()->orderBy('name')->pluck('name'))->unique()->values()->all();
     }
 
     /**
      * آخر سعر وتكلفة لكل منتج من الفواتير غير الملغاة، لتعبئتهما تلقائياً في الفاتورة الجديدة.
      * البائع يأخذها من فواتيره فقط: أسعار غيره وتكاليفهم لا تصل إلى متصفحه.
      *
-     * @return array<string, array{unit_price: float, unit_cost: float}>
+     * سعر المنتج وتكلفته في قائمة المنتجات (إن حُدّدا) يسبقان آخر فاتورة.
+     *
+     * @return array<string, array<string, mixed>>
      */
     public function lastPrices(User $user, int $limit = 400): array
     {
@@ -270,7 +275,7 @@ class InvoiceService
             ->groupBy('invoice_items.product_name')
             ->selectRaw('MAX(invoice_items.id)');
 
-        return InvoiceItem::query()
+        $prices = InvoiceItem::query()
             ->whereIn('id', $lastIds)
             ->orderByDesc('id')
             ->limit($limit)
@@ -280,5 +285,17 @@ class InvoiceService
                 'unit_cost' => (float) $item->unit_cost,
             ]])
             ->all();
+
+        foreach (Product::query()->get() as $product) {
+            $listed = array_map('floatval', array_filter(
+                ['unit_price' => $product->unit_price, 'unit_cost' => $product->unit_cost],
+                fn ($value) => $value !== null,
+            ));
+            if ($listed) {
+                $prices[$product->name] = [...($prices[$product->name] ?? []), ...$listed, 'listed' => array_keys($listed)];
+            }
+        }
+
+        return $prices;
     }
 }

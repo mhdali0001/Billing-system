@@ -1,14 +1,14 @@
 <script setup>
 import { computed } from 'vue';
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import EmptyState from '@/components/EmptyState.vue';
 import Icon from '@/components/Icon.vue';
+import InvoiceFilters from '@/components/InvoiceFilters.vue';
 import InvoiceStatus from '@/components/InvoiceStatus.vue';
 import MiniStat from '@/components/MiniStat.vue';
 import Money from '@/components/Money.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import Pagination from '@/components/Pagination.vue';
-import PeriodFilter from '@/components/PeriodFilter.vue';
 import { number, shortDate, slashDate } from '@/lib/format';
 
 const props = defineProps({
@@ -19,21 +19,15 @@ const props = defineProps({
     shops: { type: Array, default: () => [] },
     sellers: { type: Array, default: () => [] },
     installmentCount: { type: Number, default: 0 },
+    periodChosen: { type: Boolean, default: false },
+    products: { type: Array, default: () => [] },
 });
 
 const page = usePage();
 const isAdmin = computed(() => !!page.props.auth.user?.is_admin);
 const title = computed(() => (isAdmin.value ? 'الفواتير' : 'فواتيري'));
-const filtered = computed(() => ['q', 'status', 'user_id', 'shop_id', 'payment'].some((key) => !!props.filters?.[key]));
-
+const filtered = computed(() => ['q', 'status', 'user_id', 'shop_id', 'payment', 'product', 'min_total', 'max_total'].some((key) => !!props.filters?.[key]));
 const installmentsView = computed(() => props.filters.payment === 'installment');
-const TABS = { '': 'كل الفواتير', cash: 'نقدي', installment: 'تقسيط' };
-
-// تبويب التقسيط يعرض كل الفترات: الأقساط القديمة ما زالت تُحصَّل
-function showPayment(payment) {
-    const period = payment === 'installment' ? { period: 'all' } : props.range.query;
-    router.get(route('invoices.index'), { ...props.filters, ...period, payment }, { preserveScroll: true });
-}
 </script>
 
 <template>
@@ -43,34 +37,15 @@ function showPayment(payment) {
         <Link :href="route('invoices.create')" class="btn btn-primary"><Icon name="plus" class="h-4 w-4" /> فاتورة جديدة</Link>
     </PageHeader>
 
-    <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="طريقة الدفع">
-        <button v-for="(label, value) in TABS" :key="value" type="button" class="chip px-5" :class="{ 'chip-on': (filters.payment ?? '') === value }" :aria-pressed="(filters.payment ?? '') === value" @click="showPayment(value)">
-            {{ label }}
-            <span v-if="value === 'installment' && installmentCount" class="badge badge-apricot ms-1">{{ number(installmentCount) }}</span>
-        </button>
-    </div>
-
-    <PeriodFilter :range="range" :filters="filters" :shops="isAdmin ? shops : null" v-slot="{ filters: f, submit }">
-        <div v-if="isAdmin">
-            <label for="user_id" class="label text-xs">البائع</label>
-            <select id="user_id" v-model="f.user_id" class="input w-44 py-2" @change="submit">
-                <option value="">كل البائعين</option>
-                <option v-for="seller in sellers" :key="seller.id" :value="String(seller.id)">{{ seller.name }}</option>
-            </select>
-        </div>
-        <div>
-            <label for="status" class="label text-xs">الحالة</label>
-            <select id="status" v-model="f.status" class="input w-32 py-2" @change="submit">
-                <option value="">الكل</option>
-                <option value="active">فعّالة</option>
-                <option value="cancelled">ملغاة</option>
-            </select>
-        </div>
-        <div>
-            <label for="q" class="label text-xs">بحث</label>
-            <input id="q" v-model="f.q" type="search" placeholder="رقم، زبون، منتج…" class="input w-48 py-2" />
-        </div>
-    </PeriodFilter>
+    <InvoiceFilters
+        :filters="filters"
+        :range="range"
+        :period-chosen="periodChosen"
+        :shops="shops"
+        :sellers="sellers"
+        :products="products"
+        :installment-count="installmentCount"
+    />
 
     <div class="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
         <MiniStat label="عدد الفواتير" icon="invoice">{{ number(totals.invoices_count) }}</MiniStat>
@@ -119,6 +94,9 @@ function showPayment(payment) {
                                 <Link :href="route('invoices.show', invoice.id)" class="font-semibold whitespace-nowrap tabular-nums text-aubergine-700 hover:underline">{{ invoice.number }}</Link>
                                 <span v-if="invoice.cancelled" class="ms-1 text-xs font-semibold text-loss-700 @4xl:hidden">ملغاة</span>
                                 <span v-else-if="invoice.installment" class="badge ms-1" :class="invoice.remaining > 0 ? 'badge-apricot' : 'badge-green'">تقسيط</span>
+                                <div v-if="invoice.verify_code" class="mt-0.5 text-xs whitespace-nowrap text-aubergine-500">
+                                    رمز التحقق <bdi dir="ltr" class="tabular-nums">{{ invoice.verify_code }}</bdi>
+                                </div>
                                 <!-- عندما تضيق البطاقة: التاريخ والزبون (والمحل والبائع للمدير) تحت الرقم بدل أعمدة مستقلة -->
                                 <div class="mt-1 text-xs text-aubergine-500 @xl:hidden">
                                     <bdi dir="ltr" class="tabular-nums">{{ shortDate(invoice.invoice_date, $page.props.today) }}</bdi>

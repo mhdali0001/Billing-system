@@ -9,6 +9,7 @@ use App\Http\Controllers\InstallmentController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\OfflineInvoiceController;
 use App\Http\Controllers\OwnerWithdrawalController;
+use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalaryController;
 use App\Http\Controllers\SellerSummaryController;
@@ -77,6 +78,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/invoices/{invoice}/restore', [InvoiceController::class, 'restore'])->name('invoices.restore');
 
         Route::delete('/invoice-payments/{payment}', [InstallmentController::class, 'destroy'])->name('invoice-payments.destroy');
+
+        Route::resource('products', ProductController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::post('products/{product}/stock', [ProductController::class, 'adjustStock'])->name('products.stock.store');
 
         Route::resource('shops', ShopController::class);
         Route::patch('/shops/{shop}/toggle', [ShopController::class, 'toggle'])->name('shops.toggle');

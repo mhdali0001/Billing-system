@@ -26,6 +26,7 @@ final class InvoicePresenter
         return [
             'id' => $invoice->id,
             'number' => $invoice->number,
+            'verify_code' => $invoice->verify_code,
             'invoice_date' => $invoice->invoice_date->format('Y-m-d'),
             'customer_name' => $invoice->customer_name,
             'total' => $invoice->total,

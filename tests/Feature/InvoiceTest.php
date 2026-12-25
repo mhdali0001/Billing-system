@@ -313,6 +313,9 @@ class InvoiceTest extends TestCase
         $this->assertMatchesRegularExpression('/^\d{12}$/', $second->verify_code);
         $this->assertNotSame($first->verify_code, $second->verify_code);
 
+        $this->actingAs($seller)->get(route('invoices.index'))
+            ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->where('invoices.data.0.verify_code', $second->verify_code));
+
         $other = \App\Models\User::factory()->create();
         $this->actingAs($other)->get(route('invoices.verify', ['code' => $first->verify_code]))
             ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
@@ -322,5 +325,106 @@ class InvoiceTest extends TestCase
                 ->missing('invoice.profit'));
         $this->actingAs($other)->get(route('invoices.verify', ['code' => '000000000001']))
             ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->where('invoice', null));
+    }
+
+    public function test_invoice_list_searches_everything_and_filters(): void
+    {
+        $admin = \App\Models\User::factory()->create(['role' => 'admin']);
+        $shop = \App\Models\Shop::factory()->create(['name' => 'فرع الحميدية']);
+        $make = fn (array $extra, string $product, string $price) => $this->actingAs($admin)->post(route('invoices.store'), $extra + [
+            'invoice_date' => now()->toDateString(),
+            'shop_id' => $shop->id,
+            'user_id' => $admin->id,
+            'items' => [['product_name' => $product, 'quantity' => 1, 'unit_price' => $price, 'unit_cost' => '1']],
+        ])->assertSessionHasNoErrors();
+
+        $make(['customer_name' => 'رنا', 'invoice_date' => now()->subYear()->toDateString()], 'مفرش مطرز', '132');
+        $make(['customer_name' => 'سلمى', 'notes' => 'توصيل'], 'غطاء', '20');
+
+        [$rana, $salma] = \App\Models\Invoice::orderBy('id')->get()->all();
+
+        $expect = function (array $query, array $invoices) use ($admin) {
+            $this->actingAs($admin)->get(route('invoices.index', $query))
+                ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+                    ->where('invoices.data', fn ($rows) => collect($rows)->pluck('number')->all() === collect($invoices)->pluck('number')->all()));
+        };
+
+        // البحث يشمل كل الفترات، وكل كلمة يجب أن تطابق
+        $expect(['q' => 'رنا مطرز'], [$rana]);
+        $expect(['q' => '١٣٢'], [$rana]);
+        $expect(['q' => $rana->verify_code], [$rana]);
+        $expect(['q' => 'توصيل'], [$salma]);
+        $expect(['q' => 'رنا غطاء'], []);
+        $expect(['q' => 'الحميدية'], [$salma, $rana]);
+        $expect(['q' => 'رنا', 'period' => 'month'], []);
+        $expect([], [$salma]);
+        $expect(['period' => 'all', 'min_total' => '١٠٠'], [$rana]);
+        $expect(['period' => 'all', 'max_total' => '50'], [$salma]);
+        $expect(['period' => 'all', 'product' => 'غطاء'], [$salma]);
+        $expect(['period' => 'all', 'sort' => 'total_desc'], [$rana, $salma]);
+        $expect(['collection' => 'open'], []);
+    }
+
+    public function test_stock_per_shop_follows_adjustments_and_sales(): void
+    {
+        $admin = \App\Models\User::factory()->create(['role' => 'admin']);
+        $shop = \App\Models\Shop::factory()->create();
+        $other = \App\Models\Shop::factory()->create();
+
+        $this->actingAs($admin)->post(route('products.store'), ['name' => 'مفرش', 'shop_id' => $shop->id, 'quantity' => '١٠'])->assertSessionHasNoErrors();
+        $product = \App\Models\Product::firstOrFail();
+        $stock = fn () => app(\App\Services\StockService::class)->balances([$product->id])[$product->id] ?? [];
+        $sell = fn (int $shopId, int $quantity) => $this->actingAs($admin)->post(route('invoices.store'), [
+            'shop_id' => $shopId,
+            'user_id' => $admin->id,
+            'invoice_date' => now()->toDateString(),
+            'items' => [['product_name' => 'مفرش', 'quantity' => $quantity, 'unit_price' => '10', 'unit_cost' => '4']],
+        ])->assertSessionHasNoErrors();
+
+        $this->travel(1)->minutes();
+        $sell($shop->id, 3);
+        $sell($other->id, 5); // محل بلا مخزون: لا يُتابَع
+        $this->assertEquals([$shop->id => 7], $stock());
+
+        $invoice = \App\Models\Invoice::orderBy('id')->firstOrFail();
+        $this->actingAs($admin)->post(route('invoices.cancel', $invoice), ['cancel_reason' => 'خطأ']);
+        $this->assertEquals([$shop->id => 10], $stock());
+
+        $adjust = fn (array $data) => $this->actingAs($admin)->post(route('products.stock.store', $product), $data + ['shop_id' => $shop->id])->assertSessionHasNoErrors();
+        $sell($shop->id, 2);
+        $adjust(['type' => 'count', 'quantity' => '20']);
+        $adjust(['type' => 'remove', 'quantity' => '4']);
+        $this->assertEquals([$shop->id => 16], $stock());
+
+        // تغيير الاسم لا يغيّر الموجود
+        $this->actingAs($admin)->put(route('products.update', $product), ['name' => 'مفرش كبير'])->assertSessionHasNoErrors();
+        $this->assertEquals([$shop->id => 16], $stock());
+
+        $this->actingAs($admin)->get(route('products.index'))
+            ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->where('products.data.0.stock.0.quantity', 16));
+
+        $seller = \App\Models\User::factory()->create();
+        $this->actingAs($seller)->post(route('products.stock.store', $product), ['shop_id' => $shop->id, 'type' => 'add', 'quantity' => 1])->assertForbidden();
+    }
+
+    public function test_product_list_feeds_suggestions_without_restricting_invoices(): void
+    {
+        $admin = \App\Models\User::factory()->admin()->create();
+        $seller = \App\Models\User::factory()->create();
+        $shop = \App\Models\Shop::factory()->create();
+        $seller->shops()->attach($shop);
+
+        $this->actingAs($admin)->post(route('products.store'), ['name' => '  مفرش   شاي ', 'unit_price' => '١٤', 'unit_cost' => ''])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post(route('products.store'), ['name' => 'مفرش شاي'])->assertSessionHasErrors('name');
+        $this->actingAs($seller)->get(route('products.index'))->assertForbidden();
+
+        $service = app(\App\Services\InvoiceService::class);
+        $this->assertContains('مفرش شاي', $service->productSuggestions());
+        $this->assertSame(['unit_price' => 14.0, 'listed' => ['unit_price']], $service->lastPrices($seller)['مفرش شاي']);
+
+        $this->actingAs($seller)->post(route('invoices.store'), [
+            'shop_id' => $shop->id,
+            'items' => [['product_name' => 'منتج غير مضاف', 'quantity' => 1, 'unit_price' => '10', 'unit_cost' => '4']],
+        ])->assertSessionHasNoErrors();
     }
 }

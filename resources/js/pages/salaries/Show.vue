@@ -72,7 +72,7 @@ function destroy(row) {
     />
 
     <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <Stat label="الرصيد المتاح للسحب" :value="totals.balance" tone icon="wallet" chip="solid">
+        <Stat label="الرصيد المتاح للسحب" :value="totals.balance" tone icon="wallet" chip="solid" class="col-span-2 xl:col-span-1">
             <div v-if="hasSyp" class="text-base font-semibold text-aubergine-800">+ <Amount :value="totals.balance_syp" currency="SYP" /></div>
         </Stat>
         <Stat label="رواتب مستحقة" :value="totals.salaries" icon="cash" chip="green">
@@ -87,7 +87,7 @@ function destroy(row) {
                 معلّقة حتى تحصيل الأقساط: <Money :value="totals.pending_commissions" />
             </div>
         </Stat>
-        <Stat label="المسحوب" :value="totals.paid" icon="withdraw">
+        <Stat label="المسحوب" :value="totals.paid" icon="withdraw" class="col-span-2 xl:col-span-1">
             <div v-if="totals.paid_syp > 0" class="text-sm font-semibold"><Amount :value="totals.paid_syp" currency="SYP" /></div>
         </Stat>
     </div>
@@ -121,11 +121,11 @@ function destroy(row) {
                 </div>
             </div>
             <div class="card-footer">
-                <button type="submit" class="btn btn-primary" :disabled="terms.processing"><Icon name="check" class="h-4 w-4" /> حفظ الراتب</button>
+                <button type="submit" class="btn btn-primary max-sm:w-full max-sm:py-3" :disabled="terms.processing"><Icon name="check" class="h-4 w-4" /> حفظ الراتب</button>
             </div>
         </form>
 
-        <form class="card self-start" @submit.prevent="withdraw">
+        <form class="card self-start max-lg:order-first" @submit.prevent="withdraw">
             <div class="card-header"><h2 class="card-title"><Icon name="withdraw" /> {{ canManage ? 'تسجيل دفعة للبائع' : 'سحب من رصيدي' }}</h2></div>
             <div class="card-body space-y-4">
                 <div>
@@ -152,14 +152,32 @@ function destroy(row) {
                 </div>
             </div>
             <div class="card-footer">
-                <button type="submit" class="btn btn-primary" :disabled="payout.processing || !canWithdraw"><Icon name="check" class="h-4 w-4" /> تأكيد السحب</button>
+                <button type="submit" class="btn btn-primary max-sm:w-full max-sm:py-3" :disabled="payout.processing || !canWithdraw"><Icon name="check" class="h-4 w-4" /> تأكيد السحب</button>
             </div>
         </form>
 
         <section class="card self-start overflow-hidden">
             <div class="card-header"><h2 class="card-title"><Icon name="withdraw" /> سجل السحب</h2></div>
             <EmptyState v-if="!payouts.length" title="لا توجد سحوبات بعد" icon="withdraw" />
-            <div v-else class="overflow-x-auto">
+            <ul v-if="payouts.length" class="divide-y divide-aubergine-100 sm:hidden">
+                <li v-for="row in payouts" :key="row.id" class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                    <div class="min-w-0">
+                        <div class="font-medium break-words"><bdi>{{ row.note || 'سحب' }}</bdi></div>
+                        <div class="text-xs text-aubergine-500"><bdi dir="ltr" class="tabular-nums">{{ slashDate(row.paid_on) }}</bdi> · سجّله <bdi>{{ row.by }}</bdi></div>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                        <div class="text-end font-semibold">
+                            <template v-if="row.currency === 'SYP'">
+                                <Amount :value="row.syp_amount" currency="SYP" />
+                                <div class="text-xs font-normal text-aubergine-500"><Money :value="row.amount" /> · سعر <bdi dir="ltr">{{ row.exchange_rate }}</bdi></div>
+                            </template>
+                            <Money v-else :value="row.amount" />
+                        </div>
+                        <button v-if="canManage" type="button" class="btn-icon btn-icon-danger h-10 w-10 bg-aubergine-50" aria-label="حذف" @click="destroy(row)"><Icon name="trash" class="h-4 w-4" /></button>
+                    </div>
+                </li>
+            </ul>
+            <div v-if="payouts.length" class="hidden overflow-x-auto sm:block">
                 <table class="data-table">
                     <thead>
                         <tr>
@@ -195,7 +213,16 @@ function destroy(row) {
         <section class="card self-start overflow-hidden">
             <div class="card-header"><h2 class="card-title"><Icon name="calendar" /> الرواتب المستحقة</h2></div>
             <EmptyState v-if="!entries.length" title="لم تكتمل أي فترة بعد" icon="calendar" />
-            <div v-else class="overflow-x-auto">
+            <ul v-if="entries.length" class="divide-y divide-aubergine-100 sm:hidden">
+                <li v-for="entry in entries" :key="entry.id" class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                    <div>
+                        <div class="font-medium">راتب {{ entry.type_label }}</div>
+                        <div class="text-xs tabular-nums text-aubergine-500"><bdi dir="ltr">{{ slashDate(entry.period_start) }} – {{ slashDate(entry.period_end) }}</bdi></div>
+                    </div>
+                    <div class="shrink-0 font-semibold"><Amount :value="entry.amount" :currency="entry.currency" /></div>
+                </li>
+            </ul>
+            <div v-if="entries.length" class="hidden overflow-x-auto sm:block">
                 <table class="data-table">
                     <thead>
                         <tr>

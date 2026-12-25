@@ -98,122 +98,152 @@ onMounted(() => {
 <template>
     <Head :title="title" />
 
-    <div class="py-8 print:py-0">
-        <div class="no-print mx-auto mb-4 flex max-w-[760px] items-center justify-between px-4">
+    <div class="min-h-screen px-3 pt-3 pb-28 sm:px-4 sm:py-8 print:min-h-0 print:p-0">
+        <div class="no-print mx-auto mb-3 flex max-w-[760px] items-center justify-between">
             <button v-if="invoice.pending" type="button" class="btn btn-ghost" @click="goBack"><Icon name="arrow" class="h-4 w-4" /> رجوع</button>
             <Link v-else :href="route('invoices.show', invoice.id)" class="btn btn-ghost"><Icon name="arrow" class="h-4 w-4" /> رجوع للفاتورة</Link>
         </div>
 
-        <form class="no-print card mx-auto mb-4 flex max-w-[760px] flex-wrap items-end gap-3 p-4" @submit.prevent="print">
-            <div class="min-w-48 flex-1">
-                <label for="rate" class="label">سعر الصرف (ليرة سورية لكل دولار)</label>
-                <input id="rate" ref="rateField" v-model="rateInput" type="text" inputmode="decimal" dir="ltr" autocomplete="off" class="input tabular-nums" :class="{ 'input-error': asked && !rate }" />
-                <p v-if="asked && !rate" class="field-error">أدخل سعر الصرف قبل الطباعة.</p>
-                <p v-else class="hint">تأكد من سعر اليوم. الفاتورة تُطبع بالليرة السورية.</p>
+        <form id="print-form" class="no-print card mx-auto mb-4 max-w-[760px] p-4" @submit.prevent="print">
+            <label for="rate" class="label">سعر الصرف (ليرة سورية لكل دولار)</label>
+            <div class="flex gap-3">
+                <input id="rate" ref="rateField" v-model="rateInput" type="text" inputmode="decimal" enterkeyhint="done" dir="ltr" autocomplete="off" class="input min-w-0 flex-1 text-lg font-semibold tabular-nums" :class="{ 'input-error': asked && !rate }" />
+                <button type="submit" class="btn btn-primary max-sm:hidden"><Icon name="printer" class="h-4 w-4" /> طباعة بالليرة</button>
             </div>
-            <button type="submit" class="btn btn-primary"><Icon name="printer" class="h-4 w-4" /> طباعة بالليرة</button>
+            <p v-if="asked && !rate" class="field-error">أدخل سعر الصرف قبل الطباعة.</p>
+            <p v-else class="hint">تأكد من سعر اليوم. الفاتورة تُطبع بالليرة السورية.</p>
         </form>
 
-        <p v-if="!rate" class="no-print mx-auto max-w-[760px] px-4 text-center text-sm text-aubergine-500">أدخل سعر الصرف لعرض الفاتورة.</p>
+        <p v-if="!rate" class="no-print mx-auto max-w-[760px] text-center text-sm text-aubergine-500">أدخل سعر الصرف لعرض الفاتورة.</p>
         <!-- من قائمة المتصفح (Ctrl+P) قبل إدخال السعر -->
         <p v-if="!rate" class="hidden print:block">أدخل سعر الصرف في صفحة الطباعة أولاً.</p>
 
-        <article v-if="rate" class="sheet mx-auto max-w-[760px] overflow-hidden bg-white shadow-sm ring-1 ring-aubergine-100 sm:rounded-2xl">
-            <header class="flex items-start justify-between gap-6 px-8 pt-8 pb-6">
-                <div class="flex items-center gap-4">
-                    <img src="/brand/mark.svg" alt="" class="h-16 w-16" />
+        <article v-if="rate" class="sheet mx-auto max-w-[760px] overflow-hidden rounded-2xl bg-white shadow-raised ring-1 ring-aubergine-100">
+            <div class="pattern h-1.5 bg-aubergine-700"></div>
+
+            <header class="flex flex-col items-center gap-4 px-5 pt-6 pb-5 sm:flex-row sm:items-center sm:justify-between sm:px-8 print:flex-row print:justify-between print:px-0">
+                <div class="flex items-center gap-3">
+                    <img src="/brand/mark.svg" alt="" class="h-14 w-14 sm:h-16 sm:w-16" />
                     <div class="flex flex-col gap-2">
-                        <img src="/brand/wordmark-ar-dark.png" alt="البيت الدمشقي" class="h-9 w-auto" />
+                        <img src="/brand/wordmark-ar-dark.png" alt="البيت الدمشقي" class="h-8 w-auto sm:h-9" />
                         <img src="/brand/wordmark-en-dark.png" alt="" class="h-2 w-auto" />
                     </div>
                 </div>
-                <div class="text-left text-sm" dir="rtl">
-                    <div class="font-display text-2xl font-semibold text-aubergine-700">فاتورة</div>
-                    <div class="mt-1 font-semibold tabular-nums text-aubergine-700">{{ invoice.number }}</div>
-                    <div v-if="invoice.pending" class="text-xs text-aubergine-500">رقم مؤقت</div>
-                    <div class="mt-0.5 tabular-nums text-aubergine-500">{{ invoice.invoice_date }}</div>
+                <div class="flex w-full items-end justify-between gap-4 border-t border-aubergine-100 pt-4 sm:w-auto sm:flex-col sm:items-end sm:gap-1 sm:border-0 sm:pt-0 print:w-auto print:flex-col print:items-end print:gap-1 print:border-0 print:pt-0">
+                    <div>
+                        <div class="font-display text-2xl leading-tight font-semibold text-aubergine-700">فاتورة</div>
+                        <div class="font-semibold tabular-nums text-aubergine-700"><bdi dir="ltr">{{ invoice.number }}</bdi></div>
+                        <div v-if="invoice.pending" class="text-xs text-aubergine-500">رقم مؤقت</div>
+                    </div>
+                    <div class="text-sm tabular-nums text-aubergine-500">
+                        <span class="block text-xs">التاريخ</span>
+                        <bdi dir="ltr">{{ slashDate(invoice.invoice_date) }}</bdi>
+                    </div>
                 </div>
             </header>
 
-            <div v-if="invoice.cancelled" class="mx-8 mb-4 rounded-xl border-2 border-loss-600 px-4 py-2 text-center font-semibold text-loss-700">فاتورة ملغاة</div>
+            <div v-if="invoice.cancelled" class="mx-5 mb-4 rounded-xl border-2 border-loss-600 px-4 py-2 text-center font-semibold text-loss-700 sm:mx-8 print:mx-0">فاتورة ملغاة</div>
 
-            <section class="mx-8 grid grid-cols-2 gap-4 rounded-xl bg-kils px-5 py-4 text-sm">
-                <div>
+            <section class="mx-5 grid grid-cols-1 divide-y divide-aubergine-100 rounded-xl bg-kils text-sm min-[420px]:grid-cols-2 min-[420px]:divide-x min-[420px]:divide-y-0 sm:mx-8 print:mx-0 print:grid-cols-2 print:divide-x print:divide-y-0">
+                <div class="px-4 py-3.5">
                     <div class="text-xs text-aubergine-500">المحل</div>
                     <div class="mt-0.5 font-semibold"><bdi>{{ invoice.shop.name }}</bdi></div>
                     <div v-if="invoice.shop.address" class="text-aubergine-600"><bdi>{{ invoice.shop.address }}</bdi></div>
-                    <div v-if="invoice.shop.phone" class="text-right text-aubergine-600" dir="ltr">{{ invoice.shop.phone }}</div>
+                    <div v-if="invoice.shop.phone" class="text-aubergine-600"><bdi dir="ltr">{{ invoice.shop.phone }}</bdi></div>
                 </div>
-                <div>
+                <div class="px-4 py-3.5">
                     <div class="text-xs text-aubergine-500">الزبون</div>
                     <div class="mt-0.5 font-semibold"><bdi>{{ invoice.customer_name || '—' }}</bdi></div>
-                    <div v-if="invoice.customer_phone" class="text-right text-aubergine-600" dir="ltr">{{ invoice.customer_phone }}</div>
+                    <div v-if="invoice.customer_phone" class="text-aubergine-600"><bdi dir="ltr">{{ invoice.customer_phone }}</bdi></div>
                     <div class="mt-1 text-xs text-aubergine-500">البائع: <bdi>{{ invoice.seller }}</bdi></div>
                 </div>
             </section>
 
-            <section class="px-8 pt-6">
-                <table class="w-full text-sm">
+            <section class="px-5 pt-5 sm:px-8 print:px-0">
+                <!-- الشاشة الضيقة: كل صنف سطران -->
+                <ul class="divide-y divide-aubergine-100 border-t-2 border-aubergine-700 sm:hidden print:hidden">
+                    <li v-for="item in invoice.items" :key="item.id" class="flex items-start justify-between gap-3 py-3">
+                        <div class="min-w-0">
+                            <div class="font-semibold break-words"><bdi>{{ item.product_name }}</bdi></div>
+                            <div class="mt-0.5 text-xs tabular-nums text-aubergine-500">
+                                الكمية <bdi dir="ltr">{{ item.quantity }}</bdi> × <bdi dir="ltr">{{ lira(pounds(item.unit_price)) }}</bdi> ل.س
+                            </div>
+                        </div>
+                        <div class="shrink-0 font-semibold tabular-nums"><bdi dir="ltr">{{ lira(pounds(item.line_total)) }}</bdi> <span class="text-xs font-normal text-aubergine-500">ل.س</span></div>
+                    </li>
+                </ul>
+
+                <table class="hidden w-full text-sm sm:table print:table">
                     <thead>
-                        <tr class="border-b-2 border-aubergine-700 text-xs text-aubergine-600">
-                            <th class="py-2 text-start font-semibold">#</th>
-                            <th class="py-2 text-start font-semibold">المنتج</th>
-                            <th class="py-2 text-end font-semibold">الكمية</th>
-                            <th class="py-2 text-end font-semibold">سعر القطعة (ل.س)</th>
-                            <th class="py-2 text-end font-semibold">المجموع (ل.س)</th>
+                        <tr class="bg-aubergine-50 text-xs text-aubergine-700">
+                            <th class="w-10 rounded-s-lg px-3 py-2.5 text-start font-semibold">#</th>
+                            <th class="px-3 py-2.5 text-start font-semibold">المنتج</th>
+                            <th class="px-3 py-2.5 text-center font-semibold">الكمية</th>
+                            <th class="px-3 py-2.5 text-end font-semibold">سعر القطعة (ل.س)</th>
+                            <th class="rounded-e-lg px-3 py-2.5 text-end font-semibold">المجموع (ل.س)</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="(item, index) in invoice.items" :key="item.id" class="border-b border-aubergine-100">
-                            <td class="py-2.5 tabular-nums text-aubergine-400">{{ index + 1 }}</td>
-                            <td class="py-2.5 font-medium"><bdi>{{ item.product_name }}</bdi></td>
-                            <td class="py-2.5 text-end tabular-nums">{{ item.quantity }}</td>
-                            <td class="py-2.5 text-end tabular-nums"><bdi dir="ltr">{{ lira(pounds(item.unit_price)) }}</bdi></td>
-                            <td class="py-2.5 text-end font-semibold tabular-nums"><bdi dir="ltr">{{ lira(pounds(item.line_total)) }}</bdi></td>
+                            <td class="px-3 py-3 tabular-nums text-aubergine-400">{{ index + 1 }}</td>
+                            <td class="px-3 py-3 font-medium"><bdi>{{ item.product_name }}</bdi></td>
+                            <td class="px-3 py-3 text-center tabular-nums">{{ item.quantity }}</td>
+                            <td class="px-3 py-3 text-end tabular-nums"><bdi dir="ltr">{{ lira(pounds(item.unit_price)) }}</bdi></td>
+                            <td class="px-3 py-3 text-end font-semibold tabular-nums"><bdi dir="ltr">{{ lira(pounds(item.line_total)) }}</bdi></td>
                         </tr>
                     </tbody>
                 </table>
 
                 <div class="mt-4 flex justify-end">
-                    <dl class="w-64 space-y-2 text-sm">
+                    <dl class="totals w-full space-y-2 text-sm sm:w-72 print:w-72">
                         <template v-if="hasDiscount">
-                            <div class="flex justify-between"><dt class="text-aubergine-500">المجموع</dt><dd class="tabular-nums"><bdi dir="ltr">{{ lira(subtotal) }}</bdi> ل.س</dd></div>
-                            <div class="flex justify-between"><dt class="text-aubergine-500">الخصم</dt><dd class="tabular-nums"><bdi dir="ltr">{{ lira(-discount) }}</bdi> ل.س</dd></div>
+                            <div class="flex justify-between px-4"><dt class="text-aubergine-500">المجموع</dt><dd class="tabular-nums"><bdi dir="ltr">{{ lira(subtotal) }}</bdi> ل.س</dd></div>
+                            <div class="flex justify-between px-4"><dt class="text-aubergine-500">الخصم</dt><dd class="tabular-nums"><bdi dir="ltr">{{ lira(-discount) }}</bdi> ل.س</dd></div>
                         </template>
-                        <div class="pattern flex items-center justify-between rounded-xl bg-aubergine-700 px-4 py-3 text-white">
+                        <div class="pattern flex items-center justify-between gap-3 rounded-xl bg-aubergine-700 px-4 py-3.5 text-white">
                             <dt class="font-semibold">الإجمالي</dt>
-                            <dd class="text-xl font-semibold tabular-nums"><bdi dir="ltr">{{ lira(total) }}</bdi> ل.س</dd>
+                            <dd class="text-2xl font-semibold tabular-nums"><bdi dir="ltr">{{ lira(total) }}</bdi> <span class="text-sm">ل.س</span></dd>
                         </div>
                     </dl>
                 </div>
 
-                <div v-if="plan" class="mt-6">
-                    <div class="flex flex-wrap justify-between gap-2 border-b-2 border-aubergine-700 pb-2 text-sm font-semibold text-aubergine-700">
-                        <span>البيع بالتقسيط ({{ plan.frequency }})</span>
-                        <span>المدفوع <bdi dir="ltr">{{ lira(plan.paid) }}</bdi> ل.س · المتبقي <bdi dir="ltr">{{ lira(plan.remaining) }}</bdi> ل.س</span>
+                <div v-if="plan" class="mt-6 overflow-hidden rounded-xl border border-aubergine-100 text-sm">
+                    <div class="bg-aubergine-50 px-4 py-2.5 font-semibold text-aubergine-700">البيع بالتقسيط ({{ plan.frequency }})</div>
+                    <div class="grid grid-cols-2 divide-x divide-aubergine-100 border-b border-aubergine-100 text-center">
+                        <div class="px-3 py-2"><div class="text-xs text-aubergine-500">المدفوع</div><div class="font-semibold tabular-nums"><bdi dir="ltr">{{ lira(plan.paid) }}</bdi> ل.س</div></div>
+                        <div class="px-3 py-2"><div class="text-xs text-aubergine-500">المتبقي</div><div class="font-semibold tabular-nums"><bdi dir="ltr">{{ lira(plan.remaining) }}</bdi> ل.س</div></div>
                     </div>
-                    <table class="w-full text-sm">
-                        <tbody>
-                            <tr v-for="row in plan.rows" :key="row.sequence" class="border-b border-aubergine-100">
-                                <td class="py-1.5">قسط {{ row.sequence }}</td>
-                                <td class="py-1.5 tabular-nums"><bdi dir="ltr">{{ slashDate(row.due_date) }}</bdi></td>
-                                <td class="py-1.5 text-end tabular-nums"><bdi dir="ltr">{{ lira(row.pounds) }}</bdi> ل.س</td>
-                                <td class="py-1.5 text-end text-xs text-aubergine-500">{{ row.status === 'paid' ? 'مسدد' : row.paid > 0 ? 'مسدد جزئياً' : '' }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    <ul class="divide-y divide-aubergine-100">
+                        <li v-for="row in plan.rows" :key="row.sequence" class="flex items-center justify-between gap-3 px-4 py-2">
+                            <div>
+                                قسط {{ row.sequence }}
+                                <span class="ms-2 tabular-nums text-aubergine-500"><bdi dir="ltr">{{ slashDate(row.due_date) }}</bdi></span>
+                            </div>
+                            <div class="text-end tabular-nums">
+                                <span v-if="row.status === 'paid' || row.paid > 0" class="me-2 text-xs text-aubergine-500">{{ row.status === 'paid' ? 'مسدد' : 'مسدد جزئياً' }}</span>
+                                <bdi dir="ltr" class="font-semibold">{{ lira(row.pounds) }}</bdi> ل.س
+                            </div>
+                        </li>
+                    </ul>
                 </div>
 
-                <p v-if="invoice.notes" class="mt-4 text-sm text-aubergine-600">ملاحظات: <bdi class="whitespace-pre-line">{{ invoice.notes }}</bdi></p>
+                <p v-if="invoice.notes" class="mt-4 rounded-xl bg-kils px-4 py-3 text-sm text-aubergine-600">ملاحظات: <bdi class="whitespace-pre-line">{{ invoice.notes }}</bdi></p>
             </section>
 
-            <footer class="mt-10">
-                <div v-if="invoice.verify_code" class="flex justify-center pb-3"><Barcode :value="invoice.verify_code" /></div>
-                <p class="px-8 pb-4 text-center font-display text-lg text-aubergine-700">شكراً لزيارتكم — سفرة تليق بضيوفك</p>
+            <footer class="mt-8">
+                <div class="mx-5 border-t border-dashed border-aubergine-200 pt-4 sm:mx-8 print:mx-0">
+                    <div v-if="invoice.verify_code" class="flex justify-center"><Barcode :value="invoice.verify_code" class="h-auto max-w-full" /></div>
+                    <p class="pt-2 pb-4 text-center font-display text-lg text-aubergine-700">شكراً لزيارتكم — سفرة تليق بضيوفك</p>
+                </div>
                 <div class="pattern h-1.5 bg-apricot-400"></div>
-                <div class="pattern h-14" style="background-image: url('/brand/pattern.png'); background-size: 56px 56px"></div>
+                <div class="pattern h-10 sm:h-14 print:h-14" style="background-image: url('/brand/pattern.png'); background-size: 56px 56px"></div>
             </footer>
         </article>
+
+        <!-- على الموبايل: زر الطباعة ثابت في أسفل الشاشة -->
+        <div class="no-print fixed inset-x-0 bottom-0 z-10 border-t border-aubergine-100 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:hidden">
+            <button type="submit" form="print-form" class="btn btn-primary btn-lg w-full"><Icon name="printer" class="h-5 w-5" /> طباعة بالليرة</button>
+        </div>
     </div>
 </template>
 
@@ -224,6 +254,8 @@ onMounted(() => {
 
 @media print {
     .sheet {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
         box-shadow: none !important;
         border: 0 !important;
         border-radius: 0 !important;
@@ -231,11 +263,11 @@ onMounted(() => {
         max-width: none !important;
     }
 
-    /* شريط النقشة في أسفل الورقة لا في منتصفها؛ 270mm أقل قليلاً من ارتفاع A4 المطبوع (273mm) حتى لا تنشأ صفحة فارغة */
+    /* شريط النقشة في أسفل الورقة لا في منتصفها. 100vh عند الطباعة = ارتفاع مساحة الورقة أياً كان حجمها (A4، Letter) */
     .sheet {
         display: flex;
         flex-direction: column;
-        min-height: 270mm;
+        min-height: calc(100vh - 2mm);
     }
 
     .sheet > footer {
@@ -243,7 +275,9 @@ onMounted(() => {
         padding-top: 1rem;
     }
 
-    .sheet dl,
+    .sheet .totals,
+    .sheet li,
+    .sheet tr,
     .sheet > footer {
         break-inside: avoid;
     }

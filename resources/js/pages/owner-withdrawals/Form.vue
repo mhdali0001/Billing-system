@@ -108,10 +108,10 @@ function submit() {
         </div>
 
         <div class="card-footer">
-            <button type="submit" class="btn btn-primary" :disabled="form.processing">
+            <button type="submit" class="btn btn-primary max-sm:w-full max-sm:py-3" :disabled="form.processing">
                 <Icon name="check" class="h-4 w-4" /> {{ editing ? 'حفظ التعديلات' : 'حفظ السحب' }}
             </button>
-            <Link :href="route('owner-withdrawals.index')" class="btn btn-ghost">إلغاء</Link>
+            <Link :href="route('owner-withdrawals.index')" class="btn btn-ghost max-sm:w-full">إلغاء</Link>
         </div>
     </form>
 </template>

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\InstallmentService;
 use App\Services\InvoiceService;
 use App\Support\DateRange;
+use App\Support\InvoiceSearch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -23,49 +24,29 @@ class InvoiceController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $range = DateRange::fromRequest($request, 'month');
+        $filters = InvoiceSearch::filters($request);
+        if (! $user->isAdmin()) {
+            $filters['user_id'] = '';
+        }
+
+        // البحث وتبويب التقسيط يشملان كل الفترات ما لم يختر المستخدم فترة
+        $everything = $filters['q'] !== '' || $filters['payment'] === Invoice::PAYMENT_INSTALLMENT;
+        $range = DateRange::fromRequest($request, $everything ? 'all' : 'month');
 
         $query = Invoice::query()
             ->with(['shop', 'seller'])
             ->whereBetween('invoice_date', $range->bounds());
 
-        if ($user->isAdmin()) {
-            $query
-                ->when($request->integer('shop_id'), fn ($q, $id) => $q->where('shop_id', $id))
-                ->when($request->integer('user_id'), fn ($q, $id) => $q->where('user_id', $id));
-        } else {
+        if (! $user->isAdmin()) {
             $query->where('user_id', $user->id);
         }
 
-        $status = $request->query('status');
-        if (! in_array($status, [Invoice::STATUS_ACTIVE, Invoice::STATUS_CANCELLED], true)) {
-            $status = '';
-        }
-        if ($status !== '') {
-            $query->where('status', $status);
-        }
-
-        $search = is_string($request->query('q')) ? trim($request->query('q')) : '';
-        if ($search !== '') {
-            $like = '%'.addcslashes($search, '%_\\').'%';
-            $query->where(fn ($q) => $q
-                ->where('number', 'like', $like)
-                ->orWhere('verify_code', 'like', $like)
-                ->orWhere('customer_name', 'like', $like)
-                ->orWhere('customer_phone', 'like', $like)
-                ->orWhereHas('items', fn ($items) => $items->where('product_name', 'like', $like)));
-        }
+        InvoiceSearch::apply($query, $filters);
 
         // عدد فواتير التقسيط يُحسب قبل فلتر طريقة الدفع، ليبقى ظاهراً على التبويب
         $installmentCount = (clone $query)->where('payment_type', Invoice::PAYMENT_INSTALLMENT)->count();
 
-        $payment = $request->query('payment');
-        if (! in_array($payment, [Invoice::PAYMENT_CASH, Invoice::PAYMENT_INSTALLMENT], true)) {
-            $payment = '';
-        }
-        if ($payment !== '') {
-            $query->where('payment_type', $payment);
-        }
+        InvoiceSearch::applyPayment($query, $filters);
 
         $totals = (clone $query)
             ->counted()
@@ -73,9 +54,7 @@ class InvoiceController extends Controller
             ->toBase()
             ->first();
 
-        $invoices = $query
-            ->orderByDesc('invoice_date')
-            ->orderByDesc('id')
+        $invoices = InvoiceSearch::sort($query, $filters)
             ->paginate(25)
             ->withQueryString()
             ->through(fn (Invoice $invoice) => InvoicePresenter::row($invoice));
@@ -91,16 +70,12 @@ class InvoiceController extends Controller
             ],
             'installmentCount' => $installmentCount,
             'range' => $range->toArray(),
-            'filters' => [
-                'shop_id' => $user->isAdmin() && $request->integer('shop_id') ? (string) $request->integer('shop_id') : '',
-                'user_id' => $user->isAdmin() && $request->integer('user_id') ? (string) $request->integer('user_id') : '',
-                'status' => $status,
-                'payment' => $payment,
-                'q' => $search,
-            ],
+            'filters' => $filters,
+            'periodChosen' => $request->filled('period'),
+            'products' => $this->service->productSuggestions(),
             'shops' => $user->isAdmin()
                 ? Shop::query()->orderBy('name')->get(['id', 'name', 'is_active'])
-                : [],
+                : $user->sellableShops()->map(fn (Shop $shop) => ['id' => $shop->id, 'name' => $shop->name])->values(),
             'sellers' => $user->isAdmin()
                 ? User::query()->orderBy('name')->get(['id', 'name'])
                 : [],

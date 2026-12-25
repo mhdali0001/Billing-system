@@ -100,6 +100,7 @@ const groups = computed(() =>
                       { label: 'الفواتير', route: 'invoices.index', icon: 'invoice', patterns: ['invoices.*'] },
                       { label: 'الأقساط', route: 'installments.index', icon: 'calendar', patterns: ['installments.*'] },
                       { label: 'تحقق من فاتورة', route: 'invoices.verify', icon: 'eye', patterns: ['invoices.verify'] },
+                      { label: 'المنتجات', route: 'products.index', icon: 'tag', patterns: ['products.*'] },
                       { label: 'المحلات', route: 'shops.index', icon: 'shop', patterns: ['shops.*'] },
                   ],
               },
