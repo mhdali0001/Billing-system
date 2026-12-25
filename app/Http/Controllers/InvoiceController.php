@@ -55,9 +55,20 @@ class InvoiceController extends Controller
                 ->orWhereHas('items', fn ($items) => $items->where('product_name', 'like', $like)));
         }
 
+        // عدد فواتير التقسيط يُحسب قبل فلتر طريقة الدفع، ليبقى ظاهراً على التبويب
+        $installmentCount = (clone $query)->where('payment_type', Invoice::PAYMENT_INSTALLMENT)->count();
+
+        $payment = $request->query('payment');
+        if (! in_array($payment, [Invoice::PAYMENT_CASH, Invoice::PAYMENT_INSTALLMENT], true)) {
+            $payment = '';
+        }
+        if ($payment !== '') {
+            $query->where('payment_type', $payment);
+        }
+
         $totals = (clone $query)
             ->counted()
-            ->selectRaw('COUNT(*) as invoices_count, COALESCE(SUM(total), 0) as sales, COALESCE(SUM(profit), 0) as profit')
+            ->selectRaw('COUNT(*) as invoices_count, COALESCE(SUM(total), 0) as sales, COALESCE(SUM(profit), 0) as profit, COALESCE(SUM(paid), 0) as paid')
             ->toBase()
             ->first();
 
@@ -74,12 +85,16 @@ class InvoiceController extends Controller
                 'invoices_count' => (int) $totals->invoices_count,
                 'sales' => round((float) $totals->sales, 2),
                 'profit' => round((float) $totals->profit, 2),
+                'paid' => round((float) $totals->paid, 2),
+                'remaining' => round((float) $totals->sales - (float) $totals->paid, 2),
             ],
+            'installmentCount' => $installmentCount,
             'range' => $range->toArray(),
             'filters' => [
                 'shop_id' => $user->isAdmin() && $request->integer('shop_id') ? (string) $request->integer('shop_id') : '',
                 'user_id' => $user->isAdmin() && $request->integer('user_id') ? (string) $request->integer('user_id') : '',
                 'status' => $status,
+                'payment' => $payment,
                 'q' => $search,
             ],
             'shops' => $user->isAdmin()

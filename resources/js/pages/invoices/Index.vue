@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import EmptyState from '@/components/EmptyState.vue';
 import Icon from '@/components/Icon.vue';
 import InvoiceStatus from '@/components/InvoiceStatus.vue';
@@ -9,7 +9,7 @@ import Money from '@/components/Money.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import Pagination from '@/components/Pagination.vue';
 import PeriodFilter from '@/components/PeriodFilter.vue';
-import { number, shortDate } from '@/lib/format';
+import { number, shortDate, slashDate } from '@/lib/format';
 
 const props = defineProps({
     invoices: { type: Object, required: true },
@@ -18,12 +18,22 @@ const props = defineProps({
     filters: { type: Object, default: () => ({}) },
     shops: { type: Array, default: () => [] },
     sellers: { type: Array, default: () => [] },
+    installmentCount: { type: Number, default: 0 },
 });
 
 const page = usePage();
 const isAdmin = computed(() => !!page.props.auth.user?.is_admin);
 const title = computed(() => (isAdmin.value ? 'الفواتير' : 'فواتيري'));
-const filtered = computed(() => ['q', 'status', 'user_id', 'shop_id'].some((key) => !!props.filters?.[key]));
+const filtered = computed(() => ['q', 'status', 'user_id', 'shop_id', 'payment'].some((key) => !!props.filters?.[key]));
+
+const installmentsView = computed(() => props.filters.payment === 'installment');
+const TABS = { '': 'كل الفواتير', cash: 'نقدي', installment: 'تقسيط' };
+
+// تبويب التقسيط يعرض كل الفترات: الأقساط القديمة ما زالت تُحصَّل
+function showPayment(payment) {
+    const period = payment === 'installment' ? { period: 'all' } : props.range.query;
+    router.get(route('invoices.index'), { ...props.filters, ...period, payment }, { preserveScroll: true });
+}
 </script>
 
 <template>
@@ -32,6 +42,13 @@ const filtered = computed(() => ['q', 'status', 'user_id', 'shop_id'].some((key)
     <PageHeader :title="title">
         <Link :href="route('invoices.create')" class="btn btn-primary"><Icon name="plus" class="h-4 w-4" /> فاتورة جديدة</Link>
     </PageHeader>
+
+    <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="طريقة الدفع">
+        <button v-for="(label, value) in TABS" :key="value" type="button" class="chip px-5" :class="{ 'chip-on': (filters.payment ?? '') === value }" :aria-pressed="(filters.payment ?? '') === value" @click="showPayment(value)">
+            {{ label }}
+            <span v-if="value === 'installment' && installmentCount" class="badge badge-apricot ms-1">{{ number(installmentCount) }}</span>
+        </button>
+    </div>
 
     <PeriodFilter :range="range" :filters="filters" :shops="isAdmin ? shops : null" v-slot="{ filters: f, submit }">
         <div v-if="isAdmin">
@@ -55,10 +72,14 @@ const filtered = computed(() => ['q', 'status', 'user_id', 'shop_id'].some((key)
         </div>
     </PeriodFilter>
 
-    <div class="mb-6 grid grid-cols-3 gap-3 sm:gap-4 lg:max-w-3xl">
+    <div class="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
         <MiniStat label="عدد الفواتير" icon="invoice">{{ number(totals.invoices_count) }}</MiniStat>
         <MiniStat label="المبيعات" :value="totals.sales" icon="bag" />
-        <MiniStat label="الربح" :value="totals.profit" tone icon="trending" chip="green" />
+        <template v-if="installmentsView">
+            <MiniStat label="المحصّل" :value="totals.paid" icon="wallet" chip="green" />
+            <MiniStat label="المتبقي" :value="totals.remaining" icon="calendar" chip="apricot" />
+        </template>
+        <MiniStat v-else label="الربح" :value="totals.profit" tone icon="trending" chip="green" />
     </div>
 
     <div class="@container card overflow-hidden">
@@ -83,7 +104,11 @@ const filtered = computed(() => ['q', 'status', 'user_id', 'shop_id'].some((key)
                             </template>
                             <th class="hidden @xl:table-cell">الزبون</th>
                             <th class="num">الإجمالي</th>
-                            <th class="num hidden @xl:table-cell">الربح</th>
+                            <template v-if="installmentsView">
+                                <th class="num">المتبقي</th>
+                                <th class="hidden @xl:table-cell">القسط القادم</th>
+                            </template>
+                            <th v-else class="num hidden @xl:table-cell">الربح</th>
                             <th class="hidden @4xl:table-cell">الحالة</th>
                             <th><span class="sr-only">إجراءات</span></th>
                         </tr>
@@ -110,7 +135,18 @@ const filtered = computed(() => ['q', 'status', 'user_id', 'shop_id'].some((key)
                             </template>
                             <td class="hidden whitespace-nowrap text-aubergine-600 @xl:table-cell"><bdi>{{ invoice.customer_name || '—' }}</bdi></td>
                             <td class="num font-semibold"><Money :value="invoice.total" /></td>
-                            <td class="num hidden @xl:table-cell"><Money :value="invoice.profit" tone /></td>
+                            <template v-if="installmentsView">
+                                <td class="num font-semibold"><Money :value="invoice.remaining" /></td>
+                                <td class="hidden whitespace-nowrap @xl:table-cell">
+                                    <span v-if="invoice.cancelled" class="text-aubergine-400">—</span>
+                                    <span v-else-if="!invoice.next_due" class="badge badge-green">مسددة</span>
+                                    <template v-else>
+                                        <bdi dir="ltr" class="tabular-nums">{{ slashDate(invoice.next_due) }}</bdi>
+                                        <span v-if="invoice.next_due < $page.props.today" class="badge badge-red ms-1">متأخر</span>
+                                    </template>
+                                </td>
+                            </template>
+                            <td v-else class="num hidden @xl:table-cell"><Money :value="invoice.profit" tone /></td>
                             <td class="hidden @4xl:table-cell"><InvoiceStatus :cancelled="invoice.cancelled" /></td>
                             <td class="text-end">
                                 <div class="flex justify-end gap-1">

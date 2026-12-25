@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
+import Amount from '@/components/Amount.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Icon from '@/components/Icon.vue';
 import Money from '@/components/Money.vue';
@@ -16,6 +17,7 @@ const props = defineProps({
     commissionRate: { type: Number, default: 0 },
     shops: { type: Array, default: () => [] },
     balance: { type: Number, default: 0 },
+    balanceSyp: { type: Number, default: 0 },
     latest: { type: Array, default: () => [] },
 });
 
@@ -48,7 +50,10 @@ const subtitle = computed(() => (props.shops.length ? `محلاتك: ${props.sho
             <span class="icon-chip icon-chip-green h-9 w-9" aria-hidden="true"><Icon name="wallet" /></span>
             رصيدي المتاح للسحب (راتب + عمولة)
         </span>
-        <Money :value="balance" tone class="text-xl font-semibold" />
+        <span class="text-end text-xl font-semibold">
+            <Money :value="balance" tone class="block" />
+            <Amount v-if="balanceSyp !== 0" :value="balanceSyp" currency="SYP" class="block" />
+        </span>
     </Link>
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

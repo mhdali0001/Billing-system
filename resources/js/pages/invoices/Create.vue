@@ -28,7 +28,7 @@ onMounted(() => {
 <template>
     <Head title="فاتورة جديدة" />
 
-    <PageHeader title="فاتورة جديدة" class="mb-4! items-center! sm:mb-6!">
+    <PageHeader title="فاتورة جديدة" class="mb-4! py-4! sm:mb-6!">
         <span v-if="shops.length === 1" class="flex items-center gap-1.5 text-sm font-medium text-aubergine-600">
             <Icon name="shop" class="h-4 w-4 text-aubergine-400" /> {{ shops[0].name }}
         </span>

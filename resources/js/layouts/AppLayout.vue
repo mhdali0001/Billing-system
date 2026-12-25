@@ -106,7 +106,8 @@ const groups = computed(() =>
                   title: 'المالية',
                   items: [
                       { label: 'المصاريف', route: 'expenses.index', icon: 'cash', patterns: ['expenses.*', 'expense-categories.*'] },
-                      { label: 'السحوبات', route: 'withdrawals.index', icon: 'withdraw', patterns: ['withdrawals.*'] },
+                      { label: 'سحوبات الرواتب', route: 'withdrawals.index', icon: 'withdraw', patterns: ['withdrawals.*'] },
+                      { label: 'سحوبات المالك', route: 'owner-withdrawals.index', icon: 'cash', patterns: ['owner-withdrawals.*'] },
                       { label: 'الرواتب', route: 'salaries.index', icon: 'wallet', patterns: ['salaries.*'] },
                   ],
               },

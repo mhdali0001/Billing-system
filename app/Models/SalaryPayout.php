@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** مبلغ سحبه البائع من راتبه وعمولاته. ليس من سحوبات المالك (withdrawals). */
-#[Fillable(['user_id', 'amount', 'paid_on', 'note', 'created_by'])]
+#[Fillable(['user_id', 'currency', 'syp_amount', 'exchange_rate', 'amount', 'paid_on', 'note', 'created_by'])]
 class SalaryPayout extends Model
 {
     protected function casts(): array

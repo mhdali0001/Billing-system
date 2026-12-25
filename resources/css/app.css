@@ -158,6 +158,30 @@
 }
 
 @layer components {
+    /* ---------- رأس الصفحة الباذنجاني ---------- */
+    .hero {
+        @apply relative isolate overflow-hidden rounded-3xl bg-linear-to-bl from-aubergine-700 to-aubergine-950 text-white shadow-raised;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+    /* خط مشمشي رفيع على حافة البداية */
+    .hero::after {
+        content: '';
+        @apply absolute inset-y-6 start-0 w-1 rounded-e-full bg-apricot-400;
+    }
+    /* الأزرار فوق الخلفية الداكنة: الأساسي مشمشي والباقي شفاف */
+    .hero-actions .btn-primary {
+        @apply bg-apricot-400 text-aubergine-900 hover:bg-apricot-300 active:bg-apricot-300;
+    }
+    .hero-actions :is(.btn-secondary, .btn-ghost) {
+        @apply border-0 bg-white/10 text-white ring-1 ring-white/15 ring-inset hover:bg-white/20 hover:text-white;
+    }
+    /* نص مرافق غير الأزرار (اسم المحل مثلاً) */
+    .hero-actions > span:not(.badge),
+    .hero-actions > span:not(.badge) svg {
+        @apply text-aubergine-100;
+    }
+
     /* ---------- البطاقات ---------- */
     .card {
         @apply rounded-2xl border border-aubergine-100/80 bg-white shadow-card;
@@ -171,7 +195,7 @@
         @apply flex items-center gap-2.5 text-base font-semibold text-aubergine-800;
     }
     .card-title > svg {
-        @apply h-5 w-5 text-aubergine-400;
+        @apply box-content shrink-0 rounded-lg bg-aubergine-50 p-1.5 text-aubergine-600;
     }
     .card-meta {
         @apply text-xs text-aubergine-500;
@@ -307,7 +331,7 @@
         @apply relative w-full text-sm;
     }
     .data-table th {
-        @apply border-b border-aubergine-100 bg-aubergine-50/60 px-4 py-2.5 text-start text-xs font-semibold whitespace-nowrap text-aubergine-500;
+        @apply border-b border-aubergine-100 bg-aubergine-50 px-4 py-3 text-start text-xs font-semibold whitespace-nowrap text-aubergine-600;
     }
     .data-table td {
         @apply border-b border-aubergine-100/60 px-4 py-3.5 align-middle;

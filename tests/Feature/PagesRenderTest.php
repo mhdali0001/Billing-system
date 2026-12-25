@@ -56,7 +56,9 @@ class PagesRenderTest extends TestCase
             [route('expense-categories.index'), 'expenses/Categories'],
             [route('withdrawals.index'), 'withdrawals/Index'],
             [route('withdrawals.create'), 'withdrawals/Form'],
-            [route('withdrawals.edit', Withdrawal::first()), 'withdrawals/Form'],
+            [route('owner-withdrawals.index'), 'owner-withdrawals/Index'],
+            [route('owner-withdrawals.create'), 'owner-withdrawals/Form'],
+            [route('owner-withdrawals.edit', Withdrawal::first()), 'owner-withdrawals/Form'],
             [route('account.password'), 'account/Password'],
         ];
 

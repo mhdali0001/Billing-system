@@ -7,6 +7,7 @@ use App\Models\ExpenseCategory;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\SalaryEntry;
+use App\Models\SalaryPayout;
 use App\Models\Shop;
 use App\Models\User;
 use App\Models\Withdrawal;
@@ -296,7 +297,9 @@ class FinanceReport
         app(SalaryService::class)->accrueAll();
 
         // الراتب يُحسب على الفترة التي تنتهي فيها مدته
-        return (float) SalaryEntry::query()->whereBetween('period_end', $bounds)->sum('amount');
+        // رواتب الليرة لا سعر صرف لها قبل دفعها، فتُحسب عند سحبها بسعر يوم السحب
+        return (float) SalaryEntry::query()->where('currency', 'USD')->whereBetween('period_end', $bounds)->sum('amount')
+            + (float) SalaryPayout::query()->where('currency', 'SYP')->whereBetween('paid_on', $bounds)->sum('amount');
     }
 
     /**

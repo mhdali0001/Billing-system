@@ -2,135 +2,111 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Shop;
-use App\Models\Withdrawal;
+use App\Http\Requests\SalaryPayoutRequest;
+use App\Models\SalaryPayout;
+use App\Models\User;
+use App\Services\SalaryService;
 use App\Support\DateRange;
-use App\Support\Digits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * سحوبات الرواتب: ما دُفع للبائعين من رواتبهم وعمولاتهم، ومن له رصيد الآن.
+ * سحوبات المالك في OwnerWithdrawalController، والحذف عبر salary-payouts.destroy.
+ */
 class WithdrawalController extends Controller
 {
+    public function __construct(private readonly SalaryService $salaries) {}
+
     public function index(Request $request): Response
     {
         $range = DateRange::fromRequest($request, 'month');
+        $userId = $request->integer('user_id');
+        $sellers = $this->sellers();
 
-        $query = Withdrawal::query()
-            ->with(['shop', 'creator'])
-            ->whereBetween('withdrawal_date', $range->bounds())
-            ->when($request->integer('shop_id'), fn ($q, $id) => $q->where('shop_id', $id));
-
-        $search = is_string($request->query('q')) ? trim($request->query('q')) : '';
-        if ($search !== '') {
-            $query->where('recipient', 'like', '%'.addcslashes($search, '%_\\').'%');
-        }
+        $query = SalaryPayout::query()
+            ->whereBetween('paid_on', $range->bounds())
+            ->when($userId, fn ($q) => $q->where('user_id', $userId));
 
         $total = (float) (clone $query)->sum('amount');
+        $names = User::query()->pluck('name', 'id');
 
-        $withdrawals = $query->orderByDesc('withdrawal_date')->orderByDesc('id')->paginate(25)->withQueryString()
-            ->through(fn (Withdrawal $withdrawal) => [
-                'id' => $withdrawal->id,
-                'withdrawal_date' => $withdrawal->withdrawal_date->format('Y-m-d'),
-                'shop' => $withdrawal->shop->name,
-                'recipient' => $withdrawal->recipient,
-                'reason' => $withdrawal->reason,
-                'amount' => $withdrawal->amount,
+        $payouts = $query->orderByDesc('paid_on')->orderByDesc('id')->paginate(25)->withQueryString()
+            ->through(fn (SalaryPayout $payout) => [
+                'id' => $payout->id,
+                'paid_on' => $payout->paid_on->toDateString(),
+                'seller_id' => $payout->user_id,
+                'seller' => $names[$payout->user_id] ?? '—',
+                'amount' => (float) $payout->amount,
+                'currency' => $payout->currency,
+                'syp_amount' => (float) $payout->syp_amount,
+                'exchange_rate' => (float) $payout->exchange_rate,
+                'note' => $payout->note,
+                'by' => $names[$payout->created_by] ?? '—',
             ]);
 
         return Inertia::render('withdrawals/Index', [
-            'withdrawals' => $withdrawals,
+            'payouts' => $payouts,
             'total' => round($total, 2),
+            'sellers' => $sellers,
+            'due' => round($sellers->sum(fn (array $s) => max(0, $s['balance'])), 2),
+            'pending' => round($sellers->sum('pending_commissions'), 2),
+            'dueSyp' => round($sellers->sum(fn (array $s) => max(0, $s['balance_syp'])), 2),
             'range' => $range->toArray(),
-            'filters' => [
-                'shop_id' => $request->integer('shop_id') ? (string) $request->integer('shop_id') : '',
-                'q' => $search,
-            ],
-            'shops' => Shop::query()->orderBy('name')->get(['id', 'name', 'is_active']),
+            'filters' => ['user_id' => $userId ? (string) $userId : ''],
         ]);
     }
 
     public function create(Request $request): Response
     {
+        $sellers = $this->sellers()->filter(fn (array $seller) => $seller['balance'] > 0 || $seller['balance_syp'] > 0)->values();
+        $userId = $request->integer('user_id');
+
         return Inertia::render('withdrawals/Form', [
-            'withdrawal' => null,
+            'sellers' => $sellers,
             'defaults' => [
-                'shop_id' => $request->integer('shop_id') ?: '',
-                'withdrawal_date' => today()->toDateString(),
+                'user_id' => $sellers->contains('id', $userId) ? $userId : '',
+                'paid_on' => today()->toDateString(),
+                'exchange_rate' => $this->salaries->lastRate(),
             ],
-            'shops' => Shop::query()->active()->orderBy('name')->get(['id', 'name']),
-            'recipients' => $this->recipients(),
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(SalaryPayoutRequest $request): RedirectResponse
     {
-        $data = $this->validated($request);
-        $data['created_by'] = $request->user()->id;
+        // البائع والتاريخ؛ المبلغ والعملة وسعر الصرف في SalaryPayoutRequest
+        $seller = $request->validate([
+            'user_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('users', 'id')->where('role', User::ROLE_SELLER)],
+            'paid_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+        ], [], ['user_id' => 'البائع', 'paid_on' => 'التاريخ']);
+        $data = $request->validated();
 
-        Withdrawal::create($data);
+        $this->salaries->payout(
+            User::query()->findOrFail($seller['user_id']),
+            (string) $data['amount'],
+            $data['note'] ?? null,
+            $request->user(),
+            $seller['paid_on'],
+            $data['currency'],
+            isset($data['exchange_rate']) ? (string) $data['exchange_rate'] : null,
+        );
 
-        return redirect()->route('withdrawals.index')->with('success', 'تم تسجيل السحب.');
+        return redirect()->route('withdrawals.index')->with('success', 'تم تسجيل سحب الراتب.');
     }
 
-    public function edit(Withdrawal $withdrawal): Response
+    /** @return \Illuminate\Support\Collection<int, array<string, mixed>> */
+    private function sellers()
     {
-        return Inertia::render('withdrawals/Form', [
-            'withdrawal' => [
-                'id' => $withdrawal->id,
-                'shop_id' => $withdrawal->shop_id,
-                'recipient' => $withdrawal->recipient,
-                'amount' => (string) (float) $withdrawal->amount,
-                'withdrawal_date' => $withdrawal->withdrawal_date->format('Y-m-d'),
-                'reason' => $withdrawal->reason ?? '',
-            ],
-            'defaults' => null,
-            'shops' => Shop::query()
-                ->where(fn ($q) => $q->where('is_active', true)->orWhere('id', $withdrawal->shop_id))
-                ->orderBy('name')->get(['id', 'name']),
-            'recipients' => $this->recipients(),
-        ]);
-    }
+        $this->salaries->accrueAll();
 
-    public function update(Request $request, Withdrawal $withdrawal): RedirectResponse
-    {
-        $withdrawal->update($this->validated($request));
-
-        return redirect()->route('withdrawals.index')->with('success', 'تم حفظ تعديلات السحب.');
-    }
-
-    public function destroy(Withdrawal $withdrawal): RedirectResponse
-    {
-        $withdrawal->delete();
-
-        return back()->with('success', 'تم حذف السحب.');
-    }
-
-    /** @return array<int, string> */
-    private function recipients(): array
-    {
-        return Withdrawal::query()->distinct()->orderBy('recipient')->limit(100)->pluck('recipient')->all();
-    }
-
-    /** @return array<string, mixed> */
-    private function validated(Request $request): array
-    {
-        $request->merge(['amount' => Digits::normalize($request->input('amount'))]);
-
-        return $request->validate([
-            'shop_id' => ['required', 'integer', Rule::exists('shops', 'id')],
-            'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999999'],
-            'withdrawal_date' => ['required', 'date_format:Y-m-d'],
-            'recipient' => ['required', 'string', 'max:120'],
-            'reason' => ['nullable', 'string', 'max:255'],
-        ], [], [
-            'shop_id' => 'المحل',
-            'amount' => 'المبلغ',
-            'withdrawal_date' => 'التاريخ',
-            'recipient' => 'اسم الساحب',
-            'reason' => 'السبب',
-        ]);
+        return User::query()->where('role', User::ROLE_SELLER)->orderBy('name')->get()
+            ->map(fn (User $user) => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'next_due' => $this->salaries->nextDueDate($user)?->toDateString(),
+                ...$this->salaries->balance($user),
+            ]);
     }
 }

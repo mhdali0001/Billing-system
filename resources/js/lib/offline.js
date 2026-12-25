@@ -225,9 +225,6 @@ export function validateForDevice(values, { isAdmin, shops, sellers, today }) {
     }
 
     if (values.payment_type === 'installment') {
-        if (!String(values.customer_name ?? '').trim()) errors.customer_name = 'اسم الزبون مطلوب في البيع بالتقسيط.';
-        if (!String(values.customer_phone ?? '').trim()) errors.customer_phone = 'هاتف الزبون مطلوب في البيع بالتقسيط.';
-
         const total = subtotal - cents(discount);
         const down = normalize(values.down_payment);
         const count = Number(normalize(values.installments_count));

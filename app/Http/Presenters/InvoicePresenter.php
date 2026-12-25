@@ -33,6 +33,8 @@ final class InvoicePresenter
             'cancelled' => $invoice->isCancelled(),
             'installment' => $invoice->isInstallment(),
             'remaining' => round((float) $invoice->total - (float) $invoice->paid, 2),
+            'paid' => (float) $invoice->paid,
+            'next_due' => $invoice->next_due_date?->toDateString(),
             'shop' => $invoice->relationLoaded('shop') ? $invoice->shop?->name : null,
             'seller' => $invoice->relationLoaded('seller') ? $invoice->seller?->name : null,
         ];

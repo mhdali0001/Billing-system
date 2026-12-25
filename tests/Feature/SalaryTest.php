@@ -133,4 +133,24 @@ class SalaryTest extends TestCase
         $this->actingAs($this->admin)->get(route('salaries.index'))->assertOk();
         $this->actingAs($this->admin)->get(route('salaries.show', $this->seller))->assertOk();
     }
+
+    public function test_syrian_pound_salary_is_withdrawn_at_the_entered_rate(): void
+    {
+        $this->actingAs($this->admin)->put(route('salaries.update', $this->seller), [
+            'salary_amount' => '١٥٠٠٠٠٠', 'salary_type' => 'weekly', 'salary_starts_on' => '2026-03-01', 'salary_currency' => 'SYP',
+        ])->assertSessionHasNoErrors();
+        $this->travelTo('2026-03-08 09:00');
+        $data = ['user_id' => $this->seller->id, 'paid_on' => '2026-03-08', 'currency' => 'SYP'];
+
+        $this->actingAs($this->admin)->post(route('withdrawals.store'), $data + ['amount' => '1000000'])->assertSessionHasErrors('exchange_rate');
+        $this->actingAs($this->admin)->post(route('withdrawals.store'), $data + ['amount' => '1500001', 'exchange_rate' => '10000'])->assertSessionHasErrors('amount');
+        $this->actingAs($this->admin)->post(route('withdrawals.store'), $data + ['amount' => '1000000', 'exchange_rate' => '١٠٠٠٠'])->assertSessionHasNoErrors();
+
+        $balance = app(SalaryService::class)->balance($this->seller);
+        $this->assertEquals(500000.0, $balance['balance_syp']);
+        $this->assertEquals(0.0, $balance['balance']);
+        $this->assertSame('100.00', SalaryPayout::sole()->amount);
+        $this->assertEquals(100.0, app(FinanceReport::class)->summary(DateRange::forPeriod('month'))['salaries']);
+        $this->actingAs($this->seller)->get(route('salary.mine'))->assertOk();
+    }
 }

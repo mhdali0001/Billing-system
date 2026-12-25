@@ -18,7 +18,7 @@ class AdminManagementTest extends TestCase
         $seller = User::factory()->create();
 
         // المصاريف (القائمة والإضافة) مفتوحة للبائع لمحلاته؛ انظر SellerExpenseTest
-        foreach (['dashboard', 'reports', 'shops.index', 'users.index', 'withdrawals.index', 'expense-categories.index'] as $route) {
+        foreach (['dashboard', 'reports', 'shops.index', 'users.index', 'withdrawals.index', 'owner-withdrawals.index', 'expense-categories.index'] as $route) {
             $this->actingAs($seller)->get(route($route))->assertForbidden();
         }
     }
@@ -124,7 +124,7 @@ class AdminManagementTest extends TestCase
             'shop_id' => '', 'expense_category_id' => $category->id, 'amount' => '40.5', 'expense_date' => today()->toDateString(),
         ])->assertSessionHasNoErrors();
 
-        $this->actingAs($admin)->post(route('withdrawals.store'), [
+        $this->actingAs($admin)->post(route('owner-withdrawals.store'), [
             'shop_id' => $shop->id, 'amount' => '100', 'withdrawal_date' => today()->toDateString(), 'recipient' => 'المالك',
         ])->assertSessionHasNoErrors();
 
@@ -132,6 +132,36 @@ class AdminManagementTest extends TestCase
         $this->assertDatabaseHas('expenses', ['shop_id' => null, 'amount' => 40.5]);
         $this->assertDatabaseHas('withdrawals', ['shop_id' => $shop->id, 'amount' => 100, 'created_by' => $admin->id]);
 
+        // رقم السحوبات في لوحة التحكم والتقارير = سحوبات المالك فقط (سحوبات الرواتب محسوبة ضمن الرواتب)
+        foreach (['dashboard', 'reports'] as $route) {
+            $this->actingAs($admin)->get(route($route))
+                ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->where('summary.withdrawals', 100));
+        }
+
         $this->actingAs($admin)->delete(route('expense-categories.destroy', $category))->assertSessionHas('error');
+    }
+
+    public function test_salary_withdrawals_page_pays_sellers_only_up_to_their_balance(): void
+    {
+        $admin = \App\Models\User::factory()->admin()->create();
+        $seller = \App\Models\User::factory()->create();
+        $seller->forceFill(['salary_amount' => 50, 'salary_type' => 'weekly', 'salary_starts_on' => today()->subWeek()])->save();
+        $data = ['user_id' => $seller->id, 'paid_on' => today()->toDateString()];
+
+        $this->actingAs($admin)->post(route('withdrawals.store'), $data + ['amount' => '60'])->assertSessionHasErrors('amount');
+        $this->actingAs($admin)->post(route('withdrawals.store'), $data + ['amount' => '٢٠'])->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)->get(route('withdrawals.index'))->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->component('withdrawals/Index')
+            ->has('payouts.data', 1)
+            ->where('total', 20)
+            ->where('due', 30));
+
+        // رقم السحوبات في لوحة التحكم والتقارير = سحوبات المالك فقط (سحوبات الرواتب محسوبة ضمن الرواتب)
+        foreach (['dashboard', 'reports'] as $route) {
+            $this->actingAs($admin)->get(route($route))
+                ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->where('summary.withdrawals', 0));
+        }
+        $this->actingAs($seller)->get(route('withdrawals.index'))->assertForbidden();
     }
 }

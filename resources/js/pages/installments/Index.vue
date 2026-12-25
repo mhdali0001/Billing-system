@@ -31,7 +31,7 @@ function search(status = props.filters.status) {
 
     <PageHeader title="الأقساط" subtitle="فواتير التقسيط، مرتبة حسب أقرب استحقاق." />
 
-    <div class="mb-6 grid grid-cols-3 gap-3 sm:gap-4 lg:max-w-3xl">
+    <div class="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
         <MiniStat label="غير محصّل" :value="receivables.outstanding" icon="wallet" />
         <MiniStat label="متأخر" :value="receivables.overdue" icon="alert" chip="loss" />
         <MiniStat label="فواتير متأخرة" icon="invoice">{{ number(receivables.overdue_count) }}</MiniStat>
@@ -60,8 +60,8 @@ function search(status = props.filters.status) {
                     <tbody>
                         <tr v-for="invoice in invoices.data" :key="invoice.id">
                             <td>
-                                <div class="font-semibold text-aubergine-800"><bdi>{{ invoice.customer_name }}</bdi></div>
-                                <a :href="`tel:${invoice.customer_phone}`" class="text-xs text-aubergine-500 hover:underline" dir="ltr">{{ invoice.customer_phone }}</a>
+                                <div class="font-semibold text-aubergine-800"><bdi>{{ invoice.customer_name || 'زبون غير مسمى' }}</bdi></div>
+                                <a v-if="invoice.customer_phone" :href="`tel:${invoice.customer_phone}`" class="text-xs text-aubergine-500 hover:underline" dir="ltr">{{ invoice.customer_phone }}</a>
                             </td>
                             <td>
                                 <Link :href="route('invoices.show', invoice.id)" class="font-semibold whitespace-nowrap tabular-nums text-aubergine-700 hover:underline">{{ invoice.number }}</Link>

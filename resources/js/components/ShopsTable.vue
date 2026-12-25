@@ -52,7 +52,7 @@ const totals = computed(() => {
                     <th class="num">العمولات</th>
                     <th class="num">المصاريف</th>
                     <th class="num">صافي الربح</th>
-                    <th class="num">السحوبات</th>
+                    <th class="num">سحوبات المالك</th>
                     <th class="num">المتبقي</th>
                 </tr>
             </thead>

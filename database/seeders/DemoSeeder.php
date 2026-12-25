@@ -101,5 +101,7 @@ class DemoSeeder extends Seeder
             Expense::query()->create(['shop_id' => null, 'expense_category_id' => $other->id, 'amount' => 40, 'expense_date' => $month->addDays(4)->min($today)->toDateString(), 'description' => 'أكياس مطبوعة بالشعار للفرعين', 'created_by' => $admin->id]);
             Withdrawal::query()->create(['shop_id' => $hamidiya->id, 'amount' => 150, 'withdrawal_date' => $month->addDays(14)->min($today)->toDateString(), 'recipient' => 'المالك', 'reason' => 'سحب شخصي', 'created_by' => $admin->id]);
         }
+
+        $this->call(DemoFeaturesSeeder::class);
     }
 }

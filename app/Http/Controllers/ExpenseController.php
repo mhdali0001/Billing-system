@@ -41,6 +41,18 @@ class ExpenseController extends Controller
             $query->where('shop_id', (int) $shopFilter);
         }
 
+        // التوزيع حسب النوع يُحسب قبل فلتر النوع، حتى تبقى بقية الأنواع ظاهرة للتنقل بينها
+        $sums = (clone $query)->reorder()->toBase()
+            ->selectRaw('expense_category_id, SUM(amount) as total, COUNT(*) as records')
+            ->groupBy('expense_category_id')->get();
+        $names = ExpenseCategory::query()->pluck('name', 'id');
+        $breakdown = $sums->map(fn (object $row) => [
+            'id' => (int) $row->expense_category_id,
+            'name' => $names[$row->expense_category_id] ?? '—',
+            'total' => round((float) $row->total, 2),
+            'records' => (int) $row->records,
+        ])->sortByDesc('total')->values();
+
         $query->when($request->integer('category_id'), fn ($q, $id) => $q->where('expense_category_id', $id));
 
         $total = (float) (clone $query)->sum('amount');
@@ -60,6 +72,7 @@ class ExpenseController extends Controller
         return Inertia::render('expenses/Index', [
             'expenses' => $expenses,
             'total' => round($total, 2),
+            'breakdown' => $breakdown,
             'range' => $range->toArray(),
             'filters' => [
                 'shop_id' => $shopFilter === 'general' || ctype_digit($shopFilter) ? $shopFilter : '',

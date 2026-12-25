@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
+import Amount from '@/components/Amount.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Money from '@/components/Money.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -42,16 +43,25 @@ defineProps({
                         </td>
                         <td class="num">
                             <template v-if="seller.salary_amount > 0">
-                                <Money :value="seller.salary_amount" />
+                                <Amount :value="seller.salary_amount" :currency="seller.salary_currency" />
                                 <div class="text-xs text-aubergine-500">{{ seller.salary_type_label }}</div>
                             </template>
                             <span v-else class="text-aubergine-400">—</span>
                         </td>
                         <td class="hidden tabular-nums md:table-cell">{{ seller.next_due ? slashDate(seller.next_due) : '—' }}</td>
-                        <td class="num hidden sm:table-cell"><Money :value="seller.salaries" /></td>
+                        <td class="num hidden sm:table-cell">
+                            <Money :value="seller.salaries" />
+                            <Amount v-if="seller.salaries_syp > 0" :value="seller.salaries_syp" currency="SYP" class="block" />
+                        </td>
                         <td class="num hidden sm:table-cell"><Money :value="seller.commissions" /></td>
-                        <td class="num hidden sm:table-cell"><Money :value="seller.paid" /></td>
-                        <td class="num font-semibold"><Money :value="seller.balance" tone /></td>
+                        <td class="num hidden sm:table-cell">
+                            <Money :value="seller.paid" />
+                            <Amount v-if="seller.paid_syp > 0" :value="seller.paid_syp" currency="SYP" class="block" />
+                        </td>
+                        <td class="num font-semibold">
+                            <Money :value="seller.balance" tone />
+                            <Amount v-if="seller.balance_syp !== 0" :value="seller.balance_syp" currency="SYP" class="block" />
+                        </td>
                         <td class="text-end">
                             <Link :href="route('salaries.show', seller.id)" class="btn btn-ghost btn-sm">إدارة</Link>
                         </td>

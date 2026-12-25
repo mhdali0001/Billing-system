@@ -9,11 +9,12 @@ import Money from '@/components/Money.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import Pagination from '@/components/Pagination.vue';
 import PeriodFilter from '@/components/PeriodFilter.vue';
-import { number, shortDate } from '@/lib/format';
+import { number, percent, shortDate } from '@/lib/format';
 
 const props = defineProps({
     expenses: { type: Object, required: true },
     total: { type: Number, default: 0 },
+    breakdown: { type: Array, default: () => [] },
     range: { type: Object, required: true },
     filters: { type: Object, default: () => ({}) },
     shops: { type: Array, default: () => [] },
@@ -29,6 +30,15 @@ const subtitle = computed(() =>
         ? 'تُخصم من الربح الإجمالي لحساب صافي الربح.'
         : 'المصاريف التي سجّلتها لمحلاتك. للتعديل أو الحذف تواصل مع المدير.',
 );
+
+const allTotal = computed(() => props.breakdown.reduce((sum, row) => sum + row.total, 0));
+const largest = computed(() => props.breakdown[0]?.total ?? 0);
+
+/** ضغطة على نوع تعرض مصاريفه، وضغطة ثانية تعيد الكل */
+function pickCategory(id) {
+    const next = props.filters.category_id === String(id) ? '' : String(id);
+    router.get(route('expenses.index'), { ...props.range.query, shop_id: props.filters.shop_id, category_id: next }, { preserveState: true, preserveScroll: true });
+}
 
 function destroy(expense) {
     if (confirm('حذف هذا المصروف؟')) {
@@ -67,6 +77,26 @@ function destroy(expense) {
         <MiniStat label="مجموع المصاريف" :value="total" icon="cash" chip="apricot" />
         <MiniStat label="عدد السجلات" icon="tag">{{ number(expenses.total) }}</MiniStat>
     </div>
+
+    <section v-if="breakdown.length" class="card mb-6">
+        <div class="card-header">
+            <h2 class="card-title"><Icon name="tag" /> حسب النوع</h2>
+            <span class="card-meta">اضغط نوعاً لعرض مصاريفه</span>
+        </div>
+        <ul class="card-body space-y-1">
+            <li v-for="row in breakdown" :key="row.id">
+                <button type="button" class="w-full rounded-xl px-3 py-2 text-start hover:bg-aubergine-50" :class="{ 'bg-aubergine-50 ring-1 ring-aubergine-200': filters.category_id === String(row.id) }" :aria-pressed="filters.category_id === String(row.id)" @click="pickCategory(row.id)">
+                    <span class="flex justify-between gap-3 text-sm">
+                        <span class="font-semibold text-aubergine-800">{{ row.name }} <span class="font-normal text-aubergine-500">({{ number(row.records) }})</span></span>
+                        <span><Money :value="row.total" /> <bdi dir="ltr" class="text-xs text-aubergine-500">{{ percent((row.total / allTotal) * 100) }}</bdi></span>
+                    </span>
+                    <span class="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-aubergine-100" aria-hidden="true">
+                        <span class="block h-full rounded-full bg-chart" :style="{ width: `${(row.total / largest) * 100}%` }"></span>
+                    </span>
+                </button>
+            </li>
+        </ul>
+    </section>
 
     <div class="card overflow-hidden">
         <div class="card-header">

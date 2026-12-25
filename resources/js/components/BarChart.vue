@@ -12,6 +12,7 @@ const props = defineProps({
     // [{ key, label, sales, profit }]
     points: { type: Array, required: true },
     unit: { type: String, default: 'day' },
+    heightClass: { type: String, default: 'h-60' },
 });
 
 const TIP_WIDTH = 160; // يطابق w-40
@@ -96,7 +97,7 @@ function hide() {
 <template>
     <div class="select-none">
         <div class="flex gap-2 sm:gap-3">
-            <div class="relative h-60 w-11 shrink-0 text-[11px] text-aubergine-500 tabular-nums sm:w-12" aria-hidden="true">
+            <div class="relative w-11 shrink-0 text-[11px] text-aubergine-500 tabular-nums sm:w-12" :class="heightClass" aria-hidden="true">
                 <span
                     v-for="tick in axis.ticks"
                     :key="tick.i"
@@ -108,7 +109,7 @@ function hide() {
             </div>
 
             <div ref="plot" class="relative min-w-0 flex-1">
-                <div class="pointer-events-none absolute inset-x-0 top-0 h-60" aria-hidden="true">
+                <div class="pointer-events-none absolute inset-x-0 top-0" :class="heightClass" aria-hidden="true">
                     <div
                         v-for="tick in axis.ticks"
                         :key="tick.i"
@@ -118,7 +119,7 @@ function hide() {
                     ></div>
                 </div>
 
-                <div class="relative flex h-60 items-end" role="list" :aria-label="`المبيعات ${unit === 'month' ? 'الشهرية' : 'اليومية'}`">
+                <div class="relative flex items-end" :class="heightClass" role="list" :aria-label="`المبيعات ${unit === 'month' ? 'الشهرية' : 'اليومية'}`">
                     <button
                         v-for="bar in bars"
                         :key="bar.key"

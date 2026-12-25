@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\SalaryPayoutRequest;
 use App\Models\SalaryEntry;
 use App\Models\SalaryPayout;
 use App\Models\User;
@@ -59,7 +60,8 @@ class SalaryController extends Controller
         $request->merge(['salary_amount' => Digits::normalize($request->input('salary_amount'))]);
 
         $data = $request->validate([
-            'salary_amount' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999'],
+            'salary_amount' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999'],
+            'salary_currency' => ['nullable', Rule::in(array_keys(SalaryService::CURRENCIES))],
             'salary_type' => ['required', Rule::in(array_keys(SalaryService::TYPES))],
             'salary_starts_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.today()->subYear()->toDateString()],
         ], [], [
@@ -68,13 +70,13 @@ class SalaryController extends Controller
             'salary_starts_on' => 'تاريخ البداية',
         ]);
 
-        $this->salaries->configure($user, $data['salary_amount'], $data['salary_type'], $data['salary_starts_on']);
+        $this->salaries->configure($user, $data['salary_amount'], $data['salary_type'], $data['salary_starts_on'], $data['salary_currency'] ?? 'USD');
 
         return back()->with('success', 'تم حفظ الراتب.');
     }
 
     /** المدير: تسجيل دفعة للبائع. */
-    public function pay(Request $request, User $user): RedirectResponse
+    public function pay(SalaryPayoutRequest $request, User $user): RedirectResponse
     {
         abort_unless($user->isSeller(), 404);
 
@@ -82,7 +84,7 @@ class SalaryController extends Controller
     }
 
     /** البائع: سحب من رصيده. */
-    public function withdraw(Request $request): RedirectResponse
+    public function withdraw(SalaryPayoutRequest $request): RedirectResponse
     {
         abort_unless($request->user()->isSeller(), 404);
 
@@ -96,16 +98,12 @@ class SalaryController extends Controller
         return back()->with('success', 'تم حذف السحب وعاد المبلغ إلى رصيد البائع.');
     }
 
-    private function record(Request $request, User $seller): RedirectResponse
+    private function record(SalaryPayoutRequest $request, User $seller): RedirectResponse
     {
-        $request->merge(['amount' => Digits::normalize($request->input('amount'))]);
+        $data = $request->validated();
 
-        $data = $request->validate([
-            'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999999'],
-            'note' => ['nullable', 'string', 'max:255'],
-        ], [], ['amount' => 'المبلغ', 'note' => 'الملاحظة']);
-
-        $this->salaries->payout($seller, (string) $data['amount'], $data['note'] ?? null, $request->user());
+        $this->salaries->payout($seller, (string) $data['amount'], $data['note'] ?? null, $request->user(),
+            currency: $data['currency'], rate: isset($data['exchange_rate']) ? (string) $data['exchange_rate'] : null);
 
         return back()->with('success', 'تم تسجيل السحب.');
     }
@@ -116,6 +114,7 @@ class SalaryController extends Controller
         return [
             'salary_amount' => (float) $user->salary_amount,
             'salary_type' => $user->salary_type ?? 'monthly',
+            'salary_currency' => $user->salary_currency ?? 'USD',
             'salary_type_label' => SalaryService::TYPES[$user->salary_type] ?? SalaryService::TYPES['monthly'],
             'salary_starts_on' => $user->salary_starts_on?->toDateString(),
             'next_due' => $this->salaries->nextDueDate($user)?->toDateString(),
@@ -137,6 +136,8 @@ class SalaryController extends Controller
             ],
             'totals' => $this->salaries->balance($user),
             'types' => SalaryService::TYPES,
+            'currencies' => SalaryService::CURRENCIES,
+            'lastRate' => $this->salaries->lastRate(),
             'entries' => SalaryEntry::query()->where('user_id', $user->id)
                 ->orderByDesc('period_start')->limit(60)->get()
                 ->map(fn (SalaryEntry $entry) => [
@@ -145,6 +146,7 @@ class SalaryController extends Controller
                     'period_end' => $entry->period_end->toDateString(),
                     'type_label' => SalaryService::TYPES[$entry->type] ?? $entry->type,
                     'amount' => (float) $entry->amount,
+                    'currency' => $entry->currency,
                 ]),
             'payouts' => SalaryPayout::query()->where('user_id', $user->id)->with('creator')
                 ->orderByDesc('id')->limit(100)->get()
@@ -152,6 +154,9 @@ class SalaryController extends Controller
                     'id' => $payout->id,
                     'paid_on' => $payout->paid_on->toDateString(),
                     'amount' => (float) $payout->amount,
+                    'currency' => $payout->currency,
+                    'syp_amount' => (float) $payout->syp_amount,
+                    'exchange_rate' => (float) $payout->exchange_rate,
                     'note' => $payout->note,
                     'by' => $payout->creator->name,
                 ]),

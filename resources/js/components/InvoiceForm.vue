@@ -240,13 +240,67 @@ function focusSave() {
     [...formElement.value.querySelectorAll('[type=submit]')].find((button) => button.offsetParent !== null)?.focus();
 }
 
-function focusFirstError() {
+// ---------- «نسيت شيئاً»: رسالة بالنواقص، والانتقال إلى أولها ----------
+
+/** ترتيب الحقول كما تظهر في الصفحة، لنبدأ بأولها */
+const FIELD_ORDER = ['shop_id', 'user_id', 'invoice_date', 'items', 'payment_type', 'down_payment', 'installments_count', 'installment_frequency', 'first_due_date', 'customer_name', 'customer_phone', 'notes', 'discount'];
+const ITEM_ORDER = ['product_name', 'quantity', 'unit_price', 'unit_cost'];
+
+const showMissing = ref(false);
+
+function rank(key) {
+    const item = key.match(/^items\.(\d+)\.(.+)$/);
+    if (item) return FIELD_ORDER.indexOf('items') + (Number(item[1]) * 10 + ITEM_ORDER.indexOf(item[2]) + 1) / 10000;
+    const index = FIELD_ORDER.indexOf(key);
+    return index === -1 ? FIELD_ORDER.length : index;
+}
+
+const missing = computed(() =>
+    Object.keys(form.errors)
+        .sort((a, b) => rank(a) - rank(b))
+        .map((key) => {
+            const item = key.match(/^items\.(\d+)\./);
+            return { key, text: item ? `السطر ${Number(item[1]) + 1}: ${form.errors[key]}` : form.errors[key] };
+        }),
+);
+
+function elementFor(key) {
+    const root = formElement.value;
+    const item = key.match(/^items\.(\d+)\.(.+)$/);
+    if (item) return form.items[item[1]] ? document.getElementById(fieldId(form.items[item[1]], item[2])) : null;
+    if (key === 'items') return form.items[0] ? document.getElementById(fieldId(form.items[0], 'product_name')) : null;
+    if (key === 'shop_id') return root.querySelector('input[name=shop_id], select[aria-label="المحل"]');
+    if (key === 'payment_type') return root.querySelector('[aria-pressed]');
+    return document.getElementById(key);
+}
+
+function goTo(key) {
+    if (key === 'notes') notesOpen.value = true;
     nextTick(() => {
-        const input = formElement.value?.querySelector('.input-error');
-        input?.focus({ preventScroll: true });
-        input?.scrollIntoView({ block: 'center' });
+        const element = elementFor(key);
+        element?.focus({ preventScroll: true });
+        // زر الاختيار المخفي (المحل) يُمرَّر إلى شكله الظاهر
+        (element?.closest('label') ?? element)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
 }
+
+function focusFirstError() {
+    showMissing.value = true;
+    nextTick(() => missing.value.length && goTo(missing.value[0].key));
+}
+
+const deviceRules = () => ({ isAdmin, shops: props.shops, sellers: props.sellers, today: maxDate() });
+
+// بعد محاولة الحفظ: ما يُعبَّأ يختفي من قائمة النواقص فوراً
+watch(
+    () => JSON.stringify(form.data()),
+    () => {
+        if (!showMissing.value) return;
+        const still = validateForDevice(withoutKeys(form.data()), deviceRules());
+        const fixed = Object.keys(form.errors).filter((key) => !still[key]);
+        if (fixed.length) form.clearErrors(...fixed);
+    },
+);
 
 function add() {
     if (!isBlank(form.items.at(-1))) form.items.push(blankItem());
@@ -336,20 +390,26 @@ function remove(index) {
 const isBlank = (item) => [item.product_name, item.unit_price, item.unit_cost].every(blank);
 
 function submit() {
-    if (form.processing || discountTooBig.value) return;
+    if (form.processing) return;
 
     // نحذف الأسطر الفارغة (مثل سطر أضافه Enter ولم يُستعمل) حتى لا تمنع الحفظ،
     // قبل الإرسال حتى تطابق أرقام أخطاء الخادم ترتيب الأسطر الظاهرة
     const filled = form.items.filter((item) => !isBlank(item));
-    if (filled.length === 0) {
-        form.setError('items', 'أضف منتجاً واحداً على الأقل.');
-        focusField(0);
-        return;
-    }
-    if (filled.length !== form.items.length) {
+    if (filled.length && filled.length !== form.items.length) {
         form.items = filled;
         clearItemErrors();
     }
+
+    // نتحقق قبل الإرسال لنقول فوراً ما الناقص ونأخذه إليه
+    const values = withoutKeys(form.data());
+    const errors = validateForDevice({ ...values, items: filled.length ? values.items : [] }, deviceRules());
+    form.clearErrors();
+    if (Object.keys(errors).length) {
+        form.setError(errors);
+        focusFirstError();
+        return;
+    }
+    showMissing.value = false;
 
     deviceError.value = null;
 
@@ -408,7 +468,7 @@ const deviceError = ref(null);
 
 function saveOnDevice({ afterFailure = false } = {}) {
     const values = withoutKeys(form.data());
-    const errors = validateForDevice(values, { isAdmin, shops: props.shops, sellers: props.sellers, today: maxDate() });
+    const errors = validateForDevice(values, deviceRules());
 
     if (Object.keys(errors).length) {
         form.clearErrors();
@@ -440,6 +500,7 @@ function saveOnDevice({ afterFailure = false } = {}) {
 /** نموذج فارغ لفاتورة جديدة؛ المحل والبائع والتاريخ تبقى كما هي */
 function startNewInvoice() {
     clientUuid.value = uuid();
+    showMissing.value = false;
     form.clearErrors();
     form.customer_name = '';
     form.customer_phone = '';
@@ -529,6 +590,7 @@ const saveIcon = computed(() => (isNew && !offline.online ? 'offline' : 'check')
 <template>
     <form
         ref="formElement"
+        novalidate
         @submit.prevent="submit"
         @keydown.ctrl.enter.prevent="formElement.requestSubmit()"
         @keydown.meta.enter.prevent="formElement.requestSubmit()"
@@ -857,7 +919,7 @@ const saveIcon = computed(() => (isNew && !offline.online ? 'offline' : 'check')
                 <!-- الزبون والملاحظات -->
                 <section class="card grid grid-cols-2 gap-x-3 gap-y-3 p-4 sm:gap-x-4 sm:px-6 sm:py-5">
                     <div>
-                        <label for="customer_name" class="label">الزبون <span class="label-optional">({{ installment ? 'مطلوب' : 'اختياري' }})</span></label>
+                        <label for="customer_name" class="label">الزبون <span class="label-optional">(اختياري)</span></label>
                         <input
                             id="customer_name"
                             v-model="form.customer_name"
@@ -871,7 +933,7 @@ const saveIcon = computed(() => (isNew && !offline.online ? 'offline' : 'check')
                         <p v-if="form.errors.customer_name" class="field-error">{{ form.errors.customer_name }}</p>
                     </div>
                     <div>
-                        <label for="customer_phone" class="label">الهاتف <span class="label-optional">({{ installment ? 'مطلوب' : 'اختياري' }})</span></label>
+                        <label for="customer_phone" class="label">الهاتف <span class="label-optional">(اختياري)</span></label>
                         <input
                             id="customer_phone"
                             ref="phoneInput"
@@ -933,7 +995,7 @@ const saveIcon = computed(() => (isNew && !offline.online ? 'offline' : 'check')
                             <div class="text-sm text-aubergine-200">الإجمالي المطلوب من الزبون</div>
                             <div class="mt-1 text-3xl font-semibold tracking-tight" dir="ltr">{{ moneyFromCents(total) }}</div>
                         </div>
-                        <button type="submit" class="btn btn-primary btn-lg w-full" :disabled="form.processing || discountTooBig">
+                        <button type="submit" class="btn btn-primary btn-lg w-full" :disabled="form.processing">
                             <Icon :name="saveIcon" class="h-5 w-5" />
                             {{ saveLabel }}
                         </button>
@@ -967,9 +1029,25 @@ const saveIcon = computed(() => (isNew && !offline.online ? 'offline' : 'check')
                 <div class="text-xs text-aubergine-500">الإجمالي</div>
                 <output class="block w-fit text-xl leading-7 font-semibold text-aubergine-800 tabular-nums" dir="ltr">{{ moneyFromCents(total) }}</output>
             </div>
-            <button type="submit" class="btn btn-primary btn-lg" :disabled="form.processing || discountTooBig">
+            <button type="submit" class="btn btn-primary btn-lg" :disabled="form.processing">
                 <Icon :name="saveIcon" class="h-5 w-5" />
                 {{ saveLabel }}
+            </button>
+        </div>
+
+        <!-- النواقص بعد محاولة الحفظ: كل سطر ينقلك إلى حقله -->
+        <div v-if="showMissing && missing.length" role="alert" class="alert alert-error fixed inset-x-4 top-20 z-40 mx-auto max-w-md shadow-raised">
+            <Icon name="alert" />
+            <div class="min-w-0 flex-1">
+                <p class="font-semibold">لم تُحفظ الفاتورة، ينقصها:</p>
+                <ul class="mt-1 max-h-40 overflow-y-auto">
+                    <li v-for="entry in missing" :key="entry.key">
+                        <button type="button" class="w-full py-0.5 text-start underline underline-offset-4" @click="goTo(entry.key)">{{ entry.text }}</button>
+                    </li>
+                </ul>
+            </div>
+            <button type="button" class="-m-1 rounded-lg p-1 hover:bg-loss-100" aria-label="إغلاق" @click="showMissing = false">
+                <Icon name="x" class="h-4 w-4" />
             </button>
         </div>
 

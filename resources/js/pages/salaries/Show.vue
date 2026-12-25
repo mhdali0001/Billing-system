@@ -2,18 +2,21 @@
 import { computed } from 'vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { route } from 'ziggy-js';
+import Amount from '@/components/Amount.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Icon from '@/components/Icon.vue';
 import Money from '@/components/Money.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import Stat from '@/components/Stat.vue';
-import { rate, slashDate } from '@/lib/format';
+import { normalize, rate, slashDate } from '@/lib/format';
 
 const props = defineProps({
     canManage: { type: Boolean, default: false },
     seller: { type: Object, required: true },
     totals: { type: Object, required: true },
     types: { type: Object, required: true },
+    currencies: { type: Object, required: true },
+    lastRate: { type: Number, default: null },
     entries: { type: Array, default: () => [] },
     payouts: { type: Array, default: () => [] },
 });
@@ -23,12 +26,24 @@ const page = usePage();
 const terms = useForm({
     salary_amount: props.seller.salary_amount > 0 ? String(props.seller.salary_amount) : '',
     salary_type: props.seller.salary_type,
+    salary_currency: props.seller.salary_currency,
     salary_starts_on: props.seller.salary_starts_on ?? page.props.today,
 });
 
-const payout = useForm({ amount: '', note: '' });
+const payout = useForm({
+    currency: props.totals.balance_syp > 0 && props.totals.balance <= 0 ? 'SYP' : 'USD',
+    amount: '',
+    exchange_rate: props.lastRate ? String(props.lastRate) : '',
+    note: '',
+});
 
-const canWithdraw = computed(() => props.totals.balance > 0);
+const hasSyp = computed(() => props.totals.salaries_syp > 0);
+const available = computed(() => (payout.currency === 'SYP' ? props.totals.balance_syp : props.totals.balance));
+const canWithdraw = computed(() => available.value > 0);
+const dollars = computed(() => {
+    const rateValue = Number(normalize(payout.exchange_rate));
+    return rateValue > 0 ? (Number(normalize(payout.amount)) || 0) / rateValue : null;
+});
 
 function saveTerms() {
     terms.put(route('salaries.update', props.seller.id), { preserveScroll: true });
@@ -36,8 +51,8 @@ function saveTerms() {
 
 function withdraw() {
     const url = props.canManage ? route('salaries.pay', props.seller.id) : route('salary.withdraw');
-    if (!confirm(`تأكيد سحب ${payout.amount} دولار؟`)) return;
-    payout.post(url, { preserveScroll: true, onSuccess: () => payout.reset() });
+    if (!confirm(`تأكيد سحب ${payout.amount} ${payout.currency === 'SYP' ? 'ليرة' : 'دولار'}؟`)) return;
+    payout.post(url, { preserveScroll: true, onSuccess: () => payout.reset('amount', 'note') });
 }
 
 function destroy(row) {
@@ -57,10 +72,13 @@ function destroy(row) {
     />
 
     <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <Stat label="الرصيد المتاح للسحب" :value="totals.balance" tone icon="wallet" chip="solid" />
+        <Stat label="الرصيد المتاح للسحب" :value="totals.balance" tone icon="wallet" chip="solid">
+            <div v-if="hasSyp" class="text-base font-semibold text-aubergine-800">+ <Amount :value="totals.balance_syp" currency="SYP" /></div>
+        </Stat>
         <Stat label="رواتب مستحقة" :value="totals.salaries" icon="cash" chip="green">
+            <div v-if="hasSyp" class="text-sm font-semibold"><Amount :value="totals.salaries_syp" currency="SYP" /></div>
             <div v-if="seller.next_due" class="text-xs leading-5 text-aubergine-500">
-                الراتب القادم <Money :value="seller.salary_amount" /> بتاريخ <bdi dir="ltr">{{ slashDate(seller.next_due) }}</bdi>
+                الراتب القادم <Amount :value="seller.salary_amount" :currency="seller.salary_currency" /> بتاريخ <bdi dir="ltr">{{ slashDate(seller.next_due) }}</bdi>
             </div>
         </Stat>
         <Stat label="عمولات المبيعات" :value="totals.commissions" icon="percent" chip="apricot">
@@ -69,7 +87,9 @@ function destroy(row) {
                 معلّقة حتى تحصيل الأقساط: <Money :value="totals.pending_commissions" />
             </div>
         </Stat>
-        <Stat label="المسحوب" :value="totals.paid" icon="withdraw" />
+        <Stat label="المسحوب" :value="totals.paid" icon="withdraw">
+            <div v-if="totals.paid_syp > 0" class="text-sm font-semibold"><Amount :value="totals.paid_syp" currency="SYP" /></div>
+        </Stat>
     </div>
 
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
@@ -77,7 +97,11 @@ function destroy(row) {
             <div class="card-header"><h2 class="card-title"><Icon name="cash" /> تحديد الراتب</h2></div>
             <div class="card-body space-y-4">
                 <div>
-                    <label for="salary_amount" class="label">مبلغ الراتب ($)</label>
+                    <label for="salary_currency" class="label">العملة</label>
+                    <select id="salary_currency" v-model="terms.salary_currency" class="input mb-4">
+                        <option v-for="(label, value) in currencies" :key="value" :value="value">{{ label }}</option>
+                    </select>
+                    <label for="salary_amount" class="label">مبلغ الراتب</label>
                     <input id="salary_amount" v-model="terms.salary_amount" type="text" inputmode="decimal" dir="ltr" required class="input tabular-nums" :class="{ 'input-error': terms.errors.salary_amount }" />
                     <p v-if="terms.errors.salary_amount" class="field-error">{{ terms.errors.salary_amount }}</p>
                     <p v-else class="hint">ضع 0 لإيقاف الراتب.</p>
@@ -105,10 +129,22 @@ function destroy(row) {
             <div class="card-header"><h2 class="card-title"><Icon name="withdraw" /> {{ canManage ? 'تسجيل دفعة للبائع' : 'سحب من رصيدي' }}</h2></div>
             <div class="card-body space-y-4">
                 <div>
-                    <label for="amount" class="label">المبلغ ($)</label>
+                    <template v-if="hasSyp">
+                        <label for="payout_currency" class="label">من رصيد</label>
+                        <select id="payout_currency" v-model="payout.currency" class="input mb-4" @change="payout.amount = ''">
+                            <option v-for="(label, value) in currencies" :key="value" :value="value">{{ label }}</option>
+                        </select>
+                    </template>
+                    <label for="amount" class="label">المبلغ</label>
                     <input id="amount" v-model="payout.amount" type="text" inputmode="decimal" dir="ltr" required class="input tabular-nums" :class="{ 'input-error': payout.errors.amount }" :disabled="!canWithdraw" />
                     <p v-if="payout.errors.amount" class="field-error">{{ payout.errors.amount }}</p>
-                    <p v-else class="hint">المتاح: <Money :value="totals.balance" /></p>
+                    <p v-else class="hint">المتاح: <Amount :value="available" :currency="payout.currency" /></p>
+                </div>
+                <div v-if="payout.currency === 'SYP'">
+                    <label for="exchange_rate" class="label">سعر الصرف (ليرة لكل دولار)</label>
+                    <input id="exchange_rate" v-model="payout.exchange_rate" type="text" inputmode="decimal" dir="ltr" required class="input tabular-nums" :class="{ 'input-error': payout.errors.exchange_rate }" />
+                    <p v-if="payout.errors.exchange_rate" class="field-error">{{ payout.errors.exchange_rate }}</p>
+                    <p v-else-if="dollars !== null" class="hint">يعادل <Money :value="dollars" /></p>
                 </div>
                 <div>
                     <label for="note" class="label">ملاحظة <span class="label-optional">(اختياري)</span></label>
@@ -140,7 +176,13 @@ function destroy(row) {
                                 {{ row.note || '—' }}
                                 <div class="text-xs text-aubergine-500">سجّله {{ row.by }}</div>
                             </td>
-                            <td class="num font-semibold"><Money :value="row.amount" /></td>
+                            <td class="num font-semibold">
+                                <template v-if="row.currency === 'SYP'">
+                                    <Amount :value="row.syp_amount" currency="SYP" />
+                                    <div class="text-xs font-normal text-aubergine-500"><Money :value="row.amount" /> · سعر <bdi dir="ltr">{{ row.exchange_rate }}</bdi></div>
+                                </template>
+                                <Money v-else :value="row.amount" />
+                            </td>
                             <td v-if="canManage" class="text-end">
                                 <button type="button" class="btn-icon btn-icon-danger" aria-label="حذف" title="حذف" @click="destroy(row)"><Icon name="trash" class="h-4 w-4" /></button>
                             </td>
@@ -166,7 +208,7 @@ function destroy(row) {
                         <tr v-for="entry in entries" :key="entry.id">
                             <td class="tabular-nums whitespace-nowrap"><bdi dir="ltr">{{ slashDate(entry.period_start) }} – {{ slashDate(entry.period_end) }}</bdi></td>
                             <td>{{ entry.type_label }}</td>
-                            <td class="num"><Money :value="entry.amount" /></td>
+                            <td class="num"><Amount :value="entry.amount" :currency="entry.currency" /></td>
                         </tr>
                     </tbody>
                 </table>

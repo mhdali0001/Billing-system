@@ -24,6 +24,7 @@ class SellerSummaryController extends Controller
             'month' => $report->sellerSummary($user, DateRange::forPeriod('month')),
             'lastMonth' => $report->sellerSummary($user, DateRange::forPeriod('last_month')),
             'balance' => $salaries->balance($user)['balance'],
+            'balanceSyp' => $salaries->balance($user)['balance_syp'],
             'commissionRate' => (float) $user->commission_rate,
             'shops' => $user->shops()->orderBy('name')->pluck('name'),
             'latest' => $user->invoices()->with('shop')->orderByDesc('id')->limit(10)->get()

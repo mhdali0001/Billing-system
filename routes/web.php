@@ -8,6 +8,7 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InstallmentController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\OfflineInvoiceController;
+use App\Http\Controllers\OwnerWithdrawalController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SalaryController;
 use App\Http\Controllers\SellerSummaryController;
@@ -93,6 +94,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::delete('/expense-categories/{category}', [ExpenseCategoryController::class, 'destroy'])->name('expense-categories.destroy');
 
         Route::resource('expenses', ExpenseController::class)->only(['edit', 'update', 'destroy']);
-        Route::resource('withdrawals', WithdrawalController::class)->except('show');
+        Route::resource('withdrawals', WithdrawalController::class)->only(['index', 'create', 'store']);
+        Route::resource('owner-withdrawals', OwnerWithdrawalController::class)
+            ->except('show')->parameters(['owner-withdrawals' => 'withdrawal']);
     });
 });

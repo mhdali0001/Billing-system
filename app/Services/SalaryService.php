@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
+ * للبائع رصيدان: دولار (رواتب الدولار + العمولات) وليرة (رواتب الليرة). لا يُحوَّل بينهما إلا عند السحب
+ * بسعر صرف يُدخل وقتها، ويُحفظ ما يعادله بالدولار.
  * الرصيد المستحق للبائع = رواتب الفترات المكتملة + عمولات فواتيره غير الملغاة − ما سحبه.
  * عمولة فاتورة التقسيط تتاح بنسبة ما حُصّل من الزبون، والباقي «معلّق».
  * لا توجد مهمة مجدولة: الرواتب المستحقة تُسجَّل عند أول قراءة بعد اكتمال الفترة.
@@ -19,6 +21,8 @@ use Illuminate\Validation\ValidationException;
 class SalaryService
 {
     public const TYPES = ['weekly' => 'أسبوعي', 'monthly' => 'شهري'];
+
+    public const CURRENCIES = ['USD' => 'دولار', 'SYP' => 'ليرة سورية'];
 
     public function accrueAll(): void
     {
@@ -57,6 +61,7 @@ class SalaryService
                 SalaryEntry::create([
                     'user_id' => $seller->id,
                     'type' => $seller->salary_type,
+                    'currency' => $seller->salary_currency ?? 'USD',
                     'period_start' => $start,
                     'period_end' => $next->subDay(),
                     'amount' => $seller->salary_amount,
@@ -91,16 +96,17 @@ class SalaryService
      * يغيّر راتب البائع. ما استُحق قبل التغيير يُسجَّل بالقيمة القديمة.
      * تغيير النوع أو تاريخ البداية يبدأ دورة جديدة لا تتداخل مع ما احتُسب.
      */
-    public function configure(User $user, float|string $amount, string $type, string $startsOn): void
+    public function configure(User $user, float|string $amount, string $type, string $startsOn, string $currency = 'USD'): void
     {
         $this->accrue($user);
         $user->refresh();
 
         $restart = (float) $user->salary_amount <= 0
             || $user->salary_type !== $type
+            || ($user->salary_currency ?? 'USD') !== $currency
             || $user->salary_starts_on?->toDateString() !== $startsOn;
 
-        $values = ['salary_amount' => $amount, 'salary_type' => $type];
+        $values = ['salary_amount' => $amount, 'salary_type' => $type, 'salary_currency' => $currency];
 
         if ($restart) {
             $accrued = $user->salary_accrued_until?->toDateString();
@@ -122,14 +128,16 @@ class SalaryService
         $user->forceFill(['salary_starts_on' => $today, 'salary_accrued_until' => $today])->save();
     }
 
-    /** @return array{salaries: float, commissions: float, pending_commissions: float, paid: float, balance: float} */
+    /** @return array{salaries: float, commissions: float, pending_commissions: float, paid: float, balance: float, salaries_syp: float, paid_syp: float, balance_syp: float} */
     public function balance(User $user): array
     {
-        $salaries = Money::toCents(SalaryEntry::query()->where('user_id', $user->id)->sum('amount'));
+        $salaries = Money::toCents(SalaryEntry::query()->where('user_id', $user->id)->where('currency', 'USD')->sum('amount'));
+        $salariesSyp = Money::toCents(SalaryEntry::query()->where('user_id', $user->id)->where('currency', 'SYP')->sum('amount'));
+        $paidSyp = Money::toCents(SalaryPayout::query()->where('user_id', $user->id)->where('currency', 'SYP')->sum('syp_amount'));
         $commissions = Money::toCents(Invoice::query()->counted()->where('user_id', $user->id)->sum('commission'));
         $pending = $this->pendingCommissionCents($user);
         $commissions -= $pending;
-        $paid = Money::toCents(SalaryPayout::query()->where('user_id', $user->id)->sum('amount'));
+        $paid = Money::toCents(SalaryPayout::query()->where('user_id', $user->id)->where('currency', 'USD')->sum('amount'));
 
         return [
             'salaries' => (float) Money::fromCents($salaries),
@@ -137,6 +145,9 @@ class SalaryService
             'pending_commissions' => (float) Money::fromCents($pending),
             'paid' => (float) Money::fromCents($paid),
             'balance' => (float) Money::fromCents($salaries + $commissions - $paid),
+            'salaries_syp' => (float) Money::fromCents($salariesSyp),
+            'paid_syp' => (float) Money::fromCents($paidSyp),
+            'balance_syp' => (float) Money::fromCents($salariesSyp - $paidSyp),
         ];
     }
 
@@ -154,22 +165,41 @@ class SalaryService
             });
     }
 
+    /** آخر سعر صرف استُعمل، لتعبئته في نموذج السحب */
+    public function lastRate(): ?float
+    {
+        $rate = SalaryPayout::query()->whereNotNull('exchange_rate')->orderByDesc('id')->value('exchange_rate');
+
+        return $rate === null ? null : (float) $rate;
+    }
+
     /** يسجّل سحباً لا يتجاوز الرصيد. القفل يمنع سحبين متزامنين من الرصيد نفسه. */
-    public function payout(User $seller, string $amount, ?string $note, User $by): SalaryPayout
+    public function payout(User $seller, string $amount, ?string $note, User $by, ?string $paidOn = null, string $currency = 'USD', ?string $rate = null): SalaryPayout
     {
         $this->accrue($seller);
 
-        return DB::transaction(function () use ($seller, $amount, $note, $by) {
+        return DB::transaction(function () use ($seller, $amount, $note, $by, $paidOn, $currency, $rate) {
             User::query()->lockForUpdate()->find($seller->id);
 
-            if (Money::toCents($amount) > Money::toCents($this->balance($seller)['balance'])) {
+            $balance = $this->balance($seller)[$currency === 'SYP' ? 'balance_syp' : 'balance'];
+
+            if (Money::toCents($amount) > Money::toCents($balance)) {
                 throw ValidationException::withMessages(['amount' => 'المبلغ أكبر من الرصيد المتاح.']);
+            }
+
+            $dollars = $currency === 'SYP' ? Money::fromCents((int) round(Money::toCents($amount) / (float) $rate)) : $amount;
+
+            if (Money::toCents($dollars) <= 0) {
+                throw ValidationException::withMessages(['exchange_rate' => 'المبلغ بالدولار يساوي صفراً. تأكد من سعر الصرف.']);
             }
 
             return SalaryPayout::create([
                 'user_id' => $seller->id,
-                'amount' => $amount,
-                'paid_on' => today(),
+                'currency' => $currency,
+                'syp_amount' => $currency === 'SYP' ? $amount : null,
+                'exchange_rate' => $currency === 'SYP' ? $rate : null,
+                'amount' => $dollars,
+                'paid_on' => $paidOn ?? today(),
                 'note' => $note,
                 'created_by' => $by->id,
             ]);

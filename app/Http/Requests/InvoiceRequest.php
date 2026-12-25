@@ -56,9 +56,8 @@ class InvoiceRequest extends FormRequest
 
         $rules = [
             'shop_id' => ['required', 'integer', Rule::in($shopIds->all())],
-            // التقسيط دَين على زبون: لا بد من اسمه وهاتفه
-            'customer_name' => ['nullable', 'required_if:payment_type,installment', 'string', 'max:120'],
-            'customer_phone' => ['nullable', 'required_if:payment_type,installment', 'string', 'max:40'],
+            'customer_name' => ['nullable', 'string', 'max:120'],
+            'customer_phone' => ['nullable', 'string', 'max:40'],
             'payment_type' => ['nullable', Rule::in([Invoice::PAYMENT_CASH, Invoice::PAYMENT_INSTALLMENT])],
             'down_payment' => ['exclude_unless:payment_type,installment', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999'],
             'installments_count' => ['exclude_unless:payment_type,installment', 'required', 'integer', 'min:1', 'max:'.InstallmentService::MAX_COUNT],
@@ -217,8 +216,6 @@ class InvoiceRequest extends FormRequest
             'items.required' => 'أضف منتجاً واحداً على الأقل.',
             'items.min' => 'أضف منتجاً واحداً على الأقل.',
             'items.*.quantity.gt' => 'الكمية يجب أن تكون أكبر من صفر.',
-            'customer_name.required_if' => 'اسم الزبون مطلوب في البيع بالتقسيط.',
-            'customer_phone.required_if' => 'هاتف الزبون مطلوب في البيع بالتقسيط.',
         ];
     }
 }

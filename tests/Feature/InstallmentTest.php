@@ -68,12 +68,16 @@ class InstallmentTest extends TestCase
         $this->assertSame('10.00', $invoice->paid);
     }
 
-    public function test_installment_sale_needs_customer_and_sensible_plan(): void
+    public function test_customer_is_optional_on_installment_sales(): void
     {
-        $this->actingAs($this->seller)->post(route('invoices.store'), $this->payload([
-            'customer_name' => '', 'customer_phone' => '',
-        ]))->assertSessionHasErrors(['customer_name', 'customer_phone']);
+        $invoice = $this->sell(['customer_name' => '', 'customer_phone' => '']);
 
+        $this->assertNull($invoice->customer_name);
+        $this->assertTrue($invoice->isInstallment());
+    }
+
+    public function test_installment_sale_needs_sensible_plan(): void
+    {
         $this->actingAs($this->seller)->post(route('invoices.store'), $this->payload(['down_payment' => '110']))
             ->assertSessionHasErrors('down_payment');
         $this->actingAs($this->seller)->post(route('invoices.store'), $this->payload(['first_due_date' => '2026-01-30']))
@@ -159,5 +163,18 @@ class InstallmentTest extends TestCase
                 ->component('invoices/Print')
                 ->has('invoice.plan.installments', 3)
                 ->missing('invoice.profit'));
+    }
+
+    public function test_invoices_page_can_show_installment_invoices_only(): void
+    {
+        $this->sell();
+        $this->sell(['payment_type' => 'cash']);
+
+        $this->actingAs($this->seller)->get(route('invoices.index', ['payment' => 'installment']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('invoices.data', 1)
+                ->where('installmentCount', 1)
+                ->where('totals.paid', 10)
+                ->where('totals.remaining', 100));
     }
 }

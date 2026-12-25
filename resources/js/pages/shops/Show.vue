@@ -161,7 +161,7 @@ function toggle() {
         <section class="card overflow-hidden">
             <div class="card-header">
                 <h2 class="card-title"><Icon name="withdraw" /> السحوبات</h2>
-                <Link :href="route('withdrawals.create', { shop_id: shop.id })" class="btn btn-secondary btn-sm">
+                <Link :href="route('owner-withdrawals.create', { shop_id: shop.id })" class="btn btn-secondary btn-sm">
                     <Icon name="plus" class="h-3.5 w-3.5" /> سحب
                 </Link>
             </div>
