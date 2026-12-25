@@ -49,7 +49,7 @@ const headline = computed(() => {
         { label: 'المبيعات', value: s.sales, note: { text: 'فاتورة', value: number(s.invoices_count) } },
         { label: 'الربح الإجمالي', value: s.gross_profit, note: margin(s.gross_profit) },
         { label: 'صافي الربح', value: s.net_profit, note: margin(s.net_profit) },
-        { label: 'المتبقي بعد السحوبات', value: s.balance, note: { text: 'سحوبات المالك', value: money(s.withdrawals), after: true } },
+        ...(props.shopId ? [] : [{ label: 'المتبقي بعد السحوبات', value: s.balance, note: { text: 'سحوبات المالك', value: money(s.withdrawals), after: true } }]),
     ];
 });
 
@@ -69,7 +69,7 @@ const print = () => window.print();
             </div>
             <button type="button" class="no-print btn btn-accent" @click="print"><Icon name="printer" class="h-4 w-4" /> طباعة</button>
         </div>
-        <dl class="grid grid-cols-2 gap-px bg-white/10 xl:grid-cols-4">
+        <dl class="grid gap-px bg-white/10" :class="shopId ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 xl:grid-cols-4'">
             <div v-for="item in headline" :key="item.label" class="bg-aubergine-800 px-5 py-5 sm:px-8">
                 <dt class="text-xs font-medium text-aubergine-200 sm:text-sm">{{ item.label }}</dt>
                 <dd class="mt-2 text-xl font-semibold tracking-tight sm:text-3xl" :class="item.value < 0 ? 'text-loss-200' : 'text-white'">

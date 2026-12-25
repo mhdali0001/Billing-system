@@ -39,8 +39,8 @@ const rows = computed(() => {
             ? [minus('مصاريف المحل', s.direct_expenses), minus('حصته من المصاريف العامة', s.general_expenses)]
             : [minus('المصاريف', s.expenses)]),
         total('صافي الربح', s.net_profit),
-        minus('سحوبات المالك', s.withdrawals),
-        total('المتبقي بعد السحوبات', s.balance),
+        // المالك لا يسحب من محل معيّن، فصفحة المحل تنتهي عند صافي الربح
+        ...(props.shop ? [] : [minus('سحوبات المالك', s.withdrawals), total('المتبقي بعد السحوبات', s.balance)]),
     ];
 });
 </script>

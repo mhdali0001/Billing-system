@@ -54,8 +54,8 @@ class FinanceReportTest extends TestCase
         $this->assertEquals(180.0, $shopA['gross_profit']);
         $this->assertEquals(75.0, $shopA['expenses']);
         $this->assertEquals(105.0, $shopA['net_profit']);
-        $this->assertEquals(25.0, $shopA['withdrawals']);
-        $this->assertEquals(80.0, $shopA['balance']);
+        $this->assertEquals(0.0, $shopA['withdrawals']);
+        $this->assertEquals(105.0, $shopA['balance']); // سحب المالك لا يُنسب لمحل
 
         // الإجمالي يشمل المصاريف العامة
         $all = $report->summary($range);

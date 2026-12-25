@@ -104,7 +104,7 @@ const chartStats = computed(() => {
                     <span v-if="netMargin !== null" class="rounded-full bg-white/10 px-3 py-1.5 text-aubergine-100">
                         <bdi dir="ltr" class="font-semibold text-white">{{ percent(netMargin) }}</bdi> من المبيعات
                     </span>
-                    <span class="rounded-full bg-white/10 px-3 py-1.5 text-aubergine-100">
+                    <span v-if="!shopId" class="rounded-full bg-white/10 px-3 py-1.5 text-aubergine-100">
                         المتبقي بعد السحوبات
                         <Money :value="summary.balance" class="ms-1 font-semibold" :class="summary.balance < 0 ? 'text-loss-200' : 'text-white'" />
                     </span>
@@ -145,11 +145,11 @@ const chartStats = computed(() => {
 
     <PeriodFilter :range="range" :shops="shops" :filters="filters" />
 
-    <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4" :class="shopId ? 'xl:grid-cols-3' : 'xl:grid-cols-4'">
         <Stat label="المبيعات" :value="summary.sales" :hint="salesHint" icon="bag" />
         <Stat label="الربح الإجمالي" :value="summary.gross_profit" tone :meter="margin" :hint="grossHint" icon="trending" chip="green" />
         <Stat label="المصاريف" :value="summary.expenses" :meter="expenseShare" :hint="expensesHint" icon="cash" chip="apricot" />
-        <Stat label="سحوبات المالك" :value="summary.withdrawals" :meter="withdrawalShare" :hint="withdrawalsHint" icon="withdraw" />
+        <Stat v-if="!shopId" label="سحوبات المالك" :value="summary.withdrawals" :meter="withdrawalShare" :hint="withdrawalsHint" icon="withdraw" />
     </div>
 
     <Link

@@ -54,10 +54,8 @@ class FinanceReport
             ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
             ->sum('amount');
 
-        $withdrawals = (float) Withdrawal::query()
-            ->whereBetween('withdrawal_date', $bounds)
-            ->when($shopId, fn ($q) => $q->where('shop_id', $shopId))
-            ->sum('amount');
+        // المالك لا يسحب من محل معيّن: سحوباته في الأرقام العامة وحدها
+        $withdrawals = $shopId ? 0.0 : (float) Withdrawal::query()->whereBetween('withdrawal_date', $bounds)->sum('amount');
 
         $directExpenses = $expenses;
 
@@ -115,19 +113,12 @@ class FinanceReport
             ->toBase()
             ->pluck('total', 'shop_id');
 
-        $withdrawals = Withdrawal::query()
-            ->whereBetween('withdrawal_date', $bounds)
-            ->groupBy('shop_id')
-            ->selectRaw('shop_id, SUM(amount) as total')
-            ->toBase()
-            ->pluck('total', 'shop_id');
-
         $shares = $this->allocations($bounds);
 
         $rows = Shop::query()
             ->orderBy('name')
             ->get()
-            ->map(function (Shop $shop) use ($invoices, $expenses, $withdrawals, $shares) {
+            ->map(function (Shop $shop) use ($invoices, $expenses, $shares) {
                 $inv = $invoices->get($shop->id);
                 $share = $shares['shops'][$shop->id] ?? ['salaries' => 0, 'general' => 0];
 
@@ -138,14 +129,14 @@ class FinanceReport
                     (float) ($inv->gross_profit ?? 0),
                     (float) ($inv->commissions ?? 0),
                     (float) ($expenses->get($shop->id) ?? 0) + $share['general'] / 100,
-                    (float) ($withdrawals->get($shop->id) ?? 0),
+                    0,
                     0,
                     $share['salaries'] / 100,
                 );
             })
             // المحلات المعطلة تظهر فقط إن كان لها حركة في الفترة
             ->filter(fn (array $row) => $row['shop']->is_active
-                || $row['invoices_count'] > 0 || $row['expenses'] > 0 || $row['withdrawals'] > 0)
+                || $row['invoices_count'] > 0 || $row['expenses'] > 0)
             ->values();
 
         // ما لم يجد محلاً يتحمله (لا محلات أصلاً) يبقى في سطر مستقل

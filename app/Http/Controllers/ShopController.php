@@ -9,7 +9,6 @@ use App\Models\Invoice;
 use App\Models\SalaryEntry;
 use App\Models\Shop;
 use App\Models\User;
-use App\Models\Withdrawal;
 use App\Services\FinanceReport;
 use App\Services\InstallmentService;
 use App\Support\DateRange;
@@ -107,15 +106,6 @@ class ShopController extends Controller
                     'category' => $expense->category->name,
                     'description' => $expense->description,
                     'amount' => $expense->amount,
-                ]),
-            'withdrawals' => $shop->withdrawals()->whereBetween('withdrawal_date', $bounds)
-                ->orderByDesc('withdrawal_date')->orderByDesc('id')->limit(10)->get()
-                ->map(fn (Withdrawal $withdrawal) => [
-                    'id' => $withdrawal->id,
-                    'withdrawal_date' => $withdrawal->withdrawal_date->format('Y-m-d'),
-                    'recipient' => $withdrawal->recipient,
-                    'reason' => $withdrawal->reason,
-                    'amount' => $withdrawal->amount,
                 ]),
         ]);
     }

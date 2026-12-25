@@ -39,6 +39,9 @@ const advancedCount = computed(() => ADVANCED.filter((key) => state[key]).length
 const open = ref(advancedCount.value > 0);
 const currentPeriod = computed(() => state.period || props.range.period);
 
+// الحقل ضيق على الجوال: تلميح أقصر
+const narrow = window.matchMedia('(width < 40rem)').matches;
+
 let timer = null;
 onBeforeUnmount(() => clearTimeout(timer));
 
@@ -116,14 +119,14 @@ const active = computed(() => {
 
 <template>
     <div class="no-print mb-6 space-y-3">
-        <div class="flex flex-wrap gap-2" role="group" aria-label="طريقة الدفع">
-            <button v-for="(label, value) in PAYMENTS" :key="value" type="button" class="chip px-5" :class="{ 'chip-on': state.payment === value }" :aria-pressed="state.payment === value" @click="setPayment(value)">
+        <div class="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-3 max-sm:gap-1 max-sm:rounded-2xl max-sm:bg-aubergine-100/60 max-sm:p-1" role="group" aria-label="طريقة الدفع">
+            <button v-for="(label, value) in PAYMENTS" :key="value" type="button" class="chip px-5 max-sm:justify-center max-sm:rounded-xl max-sm:border-0 max-sm:px-2" :class="state.payment === value ? 'chip-on max-sm:bg-white max-sm:font-semibold max-sm:shadow-control' : 'max-sm:bg-transparent'" :aria-pressed="state.payment === value" @click="setPayment(value)">
                 {{ label }}
-                <span v-if="value === 'installment' && installmentCount" class="badge badge-apricot ms-1">{{ number(installmentCount) }}</span>
+                <span v-if="value === 'installment' && installmentCount" class="badge badge-apricot ms-1 max-sm:ms-0">{{ number(installmentCount) }}</span>
             </button>
         </div>
 
-        <form class="card space-y-4 p-3 sm:p-4" role="search" @submit.prevent="submit">
+        <form class="card flex flex-col gap-4 p-3 sm:p-4" role="search" @submit.prevent="submit">
             <div class="flex gap-2">
                 <div class="relative min-w-0 flex-1">
                     <Icon name="search" class="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-aubergine-400" />
@@ -132,7 +135,7 @@ const active = computed(() => {
                         type="search"
                         class="input py-3 ps-10"
                         aria-label="بحث في الفواتير"
-                        placeholder="ابحث برقم الفاتورة، رمز التحقق، الزبون، الهاتف، المنتج، البائع، المحل، المبلغ…"
+                        :placeholder="narrow ? 'ابحث: رقم، زبون، منتج…' : 'ابحث برقم الفاتورة، رمز التحقق، الزبون، الهاتف، المنتج، البائع، المحل، المبلغ…'"
                         @input="later"
                     />
                 </div>
@@ -144,7 +147,14 @@ const active = computed(() => {
                 </button>
             </div>
 
-            <div class="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="الفترة">
+            <div class="relative sm:hidden">
+                <Icon name="calendar" class="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-aubergine-400" />
+                <select class="input py-2.5 ps-10 font-medium" aria-label="الفترة" :value="currentPeriod" @change="setPeriod($event.target.value)">
+                    <option v-for="(label, key) in page.props.periods" :key="key" :value="key">{{ label }}</option>
+                </select>
+            </div>
+
+            <div class="flex gap-2 overflow-x-auto pb-1 max-sm:hidden" role="group" aria-label="الفترة">
                 <button
                     v-for="(label, key) in page.props.periods"
                     :key="key"

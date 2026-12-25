@@ -125,12 +125,12 @@ class AdminManagementTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->actingAs($admin)->post(route('owner-withdrawals.store'), [
-            'shop_id' => $shop->id, 'amount' => '100', 'withdrawal_date' => today()->toDateString(), 'recipient' => 'المالك',
+            'amount' => '100', 'withdrawal_date' => today()->toDateString(), 'recipient' => 'المالك',
         ])->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('expenses', ['shop_id' => $shop->id, 'amount' => 250]);
         $this->assertDatabaseHas('expenses', ['shop_id' => null, 'amount' => 40.5]);
-        $this->assertDatabaseHas('withdrawals', ['shop_id' => $shop->id, 'amount' => 100, 'created_by' => $admin->id]);
+        $this->assertDatabaseHas('withdrawals', ['shop_id' => null, 'amount' => 100, 'created_by' => $admin->id]);
 
         // رقم السحوبات في لوحة التحكم والتقارير = سحوبات المالك فقط (سحوبات الرواتب محسوبة ضمن الرواتب)
         foreach (['dashboard', 'reports'] as $route) {
@@ -139,6 +139,27 @@ class AdminManagementTest extends TestCase
         }
 
         $this->actingAs($admin)->delete(route('expense-categories.destroy', $category))->assertSessionHas('error');
+    }
+
+    public function test_owner_withdrawals_suggest_previous_names_and_total_them(): void
+    {
+        $admin = User::factory()->admin()->create();
+        foreach ([['أبو سامر', 100, 3], ['أم ليلى', 250, 1], ['أبو سامر', 40, 2]] as [$name, $amount, $daysAgo]) {
+            $this->actingAs($admin)->post(route('owner-withdrawals.store'), [
+                'recipient' => $name, 'amount' => (string) $amount, 'withdrawal_date' => today()->subDays($daysAgo)->toDateString(),
+            ])->assertSessionHasNoErrors();
+        }
+
+        // الأحدث استعمالاً أولاً، وبلا تكرار
+        $this->actingAs($admin)->get(route('owner-withdrawals.create'))
+            ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->where('recipients', ['أم ليلى', 'أبو سامر']));
+
+        // المجموع حسب الساحب يبقى كاملاً حتى مع البحث عن اسم
+        $this->actingAs($admin)->get(route('owner-withdrawals.index', ['period' => 'all', 'q' => 'ليلى']))
+            ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+                ->where('total', 250)
+                ->where('byRecipient.0', ['name' => 'أم ليلى', 'total' => 250, 'records' => 1])
+                ->where('byRecipient.1', ['name' => 'أبو سامر', 'total' => 140, 'records' => 2]));
     }
 
     public function test_salary_withdrawals_page_pays_sellers_only_up_to_their_balance(): void

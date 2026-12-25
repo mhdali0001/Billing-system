@@ -20,7 +20,6 @@ const props = defineProps({
     sellers: { type: Array, required: true },
     invoices: { type: Array, required: true },
     expenses: { type: Array, required: true },
-    withdrawals: { type: Array, required: true },
     receivables: { type: Object, required: true },
     sypAccrued: { type: Number, default: 0 },
 });
@@ -83,7 +82,7 @@ function toggle() {
         </p>
     </section>
 
-    <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
         <Stat label="المبيعات" :value="summary.sales" :hint="`${number(summary.invoices_count)} فاتورة`" icon="bag" />
         <Stat label="الربح الإجمالي" :value="summary.gross_profit" tone :hint="`تكلفة البضاعة ${money(summary.cost)}`" icon="trending" chip="green" />
         <Stat
@@ -93,8 +92,8 @@ function toggle() {
             :hint="`بعد العمولات ${money(summary.commissions)} والرواتب ${money(summary.salaries)} والمصاريف ${money(summary.expenses)}`"
             icon="wallet"
             chip="solid"
+            class="col-span-2 xl:col-span-1"
         />
-        <Stat label="المتبقي بعد السحوبات" :value="summary.balance" tone :hint="`السحوبات ${money(summary.withdrawals)}`" icon="withdraw" chip="apricot" />
     </div>
 
     <div class="mt-6">
@@ -173,7 +172,7 @@ function toggle() {
         </section>
     </div>
 
-    <div class="mt-6 grid gap-6 xl:grid-cols-2">
+    <div class="mt-6">
         <section class="card overflow-hidden">
             <div class="card-header">
                 <h2 class="card-title"><Icon name="cash" /> المصاريف</h2>
@@ -191,29 +190,6 @@ function toggle() {
                                 <span class="font-medium text-aubergine-800">{{ expense.category }}</span> <span class="text-aubergine-500">{{ expense.description }}</span>
                             </td>
                             <td class="num font-semibold"><Money :value="expense.amount" /></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-        <section class="card overflow-hidden">
-            <div class="card-header">
-                <h2 class="card-title"><Icon name="withdraw" /> السحوبات</h2>
-                <Link :href="route('owner-withdrawals.create', { shop_id: shop.id })" class="btn btn-secondary btn-sm">
-                    <Icon name="plus" class="h-3.5 w-3.5" /> سحب
-                </Link>
-            </div>
-            <EmptyState v-if="withdrawals.length === 0" title="لا توجد سحوبات في هذه الفترة" icon="withdraw" />
-            <div v-else class="overflow-x-auto">
-                <table class="data-table">
-                    <tbody>
-                        <tr v-for="withdrawal in withdrawals" :key="withdrawal.id">
-                            <td class="text-aubergine-600 tabular-nums whitespace-nowrap">{{ withdrawal.withdrawal_date }}</td>
-                            <td>
-                                <span class="font-medium text-aubergine-800">{{ withdrawal.recipient }}</span> <span class="text-aubergine-500">{{ withdrawal.reason }}</span>
-                            </td>
-                            <td class="num font-semibold"><Money :value="withdrawal.amount" /></td>
                         </tr>
                     </tbody>
                 </table>

@@ -21,7 +21,6 @@ const totals = computed(() => {
     const grossProfit = sum('gross_profit');
     const commissions = sum('commissions');
     const expenses = sum('expenses') + cents(general.value);
-    const withdrawals = sum('withdrawals');
     const allSalaries = sum('salaries') + cents(salaries.value);
     const netProfit = grossProfit - commissions - allSalaries - expenses;
 
@@ -33,8 +32,6 @@ const totals = computed(() => {
         salaries: allSalaries / 100,
         expenses: expenses / 100,
         net_profit: netProfit / 100,
-        withdrawals: withdrawals / 100,
-        balance: (netProfit - withdrawals) / 100,
     };
 });
 </script>
@@ -55,8 +52,6 @@ const totals = computed(() => {
                     <th class="num">الرواتب</th>
                     <th class="num">المصاريف</th>
                     <th class="num">صافي الربح</th>
-                    <th class="num">سحوبات المالك</th>
-                    <th class="num">المتبقي</th>
                 </tr>
             </thead>
             <tbody>
@@ -76,8 +71,6 @@ const totals = computed(() => {
                     <td data-label="الرواتب" class="num text-aubergine-600"><Money :value="row.salaries" /></td>
                     <td data-label="المصاريف" class="num text-aubergine-600"><Money :value="row.expenses" /></td>
                     <td data-label="صافي الربح" class="num font-semibold"><Money :value="row.net_profit" tone /></td>
-                    <td data-label="سحوبات المالك" class="num text-aubergine-600"><Money :value="row.withdrawals" /></td>
-                    <td data-label="المتبقي" class="num font-semibold"><Money :value="row.balance" tone /></td>
                 </tr>
                 <tr v-if="general > 0">
                     <td class="whitespace-nowrap text-aubergine-600">
@@ -90,15 +83,11 @@ const totals = computed(() => {
                     <td class="num text-aubergine-400 max-sm:hidden">—</td>
                     <td data-label="المصاريف" class="num text-aubergine-600"><Money :value="general" /></td>
                     <td data-label="صافي الربح" class="num"><Money :value="-general" tone /></td>
-                    <td data-label="سحوبات المالك" class="num text-aubergine-400 max-sm:hidden">—</td>
-                    <td data-label="المتبقي" class="num"><Money :value="-general" tone /></td>
                 </tr>
                 <tr v-if="salaries > 0">
                     <td class="whitespace-nowrap text-aubergine-600">رواتب البائعين</td>
                     <td v-for="n in 6" :key="n" class="num text-aubergine-400 max-sm:hidden">—</td>
                     <td data-label="صافي الربح" class="num"><Money :value="-salaries" tone /></td>
-                    <td class="num text-aubergine-400 max-sm:hidden">—</td>
-                    <td data-label="المتبقي" class="num"><Money :value="-salaries" tone /></td>
                 </tr>
             </tbody>
             <tfoot>
@@ -111,8 +100,6 @@ const totals = computed(() => {
                     <td data-label="الرواتب" class="num"><Money :value="totals.salaries" /></td>
                     <td data-label="المصاريف" class="num"><Money :value="totals.expenses" /></td>
                     <td data-label="صافي الربح" class="num"><Money :value="totals.net_profit" tone /></td>
-                    <td data-label="سحوبات المالك" class="num"><Money :value="totals.withdrawals" /></td>
-                    <td data-label="المتبقي" class="num"><Money :value="totals.balance" tone /></td>
                 </tr>
             </tfoot>
         </table>

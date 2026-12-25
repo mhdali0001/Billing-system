@@ -2,13 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Shop;
 use App\Models\Withdrawal;
 use App\Support\DateRange;
 use App\Support\Digits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -19,9 +17,15 @@ class OwnerWithdrawalController extends Controller
         $range = DateRange::fromRequest($request, 'month');
 
         $query = Withdrawal::query()
-            ->with(['shop', 'creator'])
-            ->whereBetween('withdrawal_date', $range->bounds())
-            ->when($request->integer('shop_id'), fn ($q, $id) => $q->where('shop_id', $id));
+            ->with('creator')
+            ->whereBetween('withdrawal_date', $range->bounds());
+
+        // مجموع كل ساحب في الفترة (قبل البحث، حتى تبقى كل الأسماء ظاهرة للتنقل بينها)
+        $byRecipient = (clone $query)->toBase()
+            ->selectRaw('recipient, SUM(amount) as total, COUNT(*) as records')
+            ->groupBy('recipient')->orderByDesc('total')->get()
+            ->map(fn ($row) => ['name' => $row->recipient, 'total' => round((float) $row->total, 2), 'records' => (int) $row->records])
+            ->all();
 
         $search = is_string($request->query('q')) ? trim($request->query('q')) : '';
         if ($search !== '') {
@@ -34,7 +38,6 @@ class OwnerWithdrawalController extends Controller
             ->through(fn (Withdrawal $withdrawal) => [
                 'id' => $withdrawal->id,
                 'withdrawal_date' => $withdrawal->withdrawal_date->format('Y-m-d'),
-                'shop' => $withdrawal->shop->name,
                 'recipient' => $withdrawal->recipient,
                 'reason' => $withdrawal->reason,
                 'amount' => $withdrawal->amount,
@@ -43,24 +46,19 @@ class OwnerWithdrawalController extends Controller
         return Inertia::render('owner-withdrawals/Index', [
             'withdrawals' => $withdrawals,
             'total' => round($total, 2),
+            'byRecipient' => $byRecipient,
             'range' => $range->toArray(),
-            'filters' => [
-                'shop_id' => $request->integer('shop_id') ? (string) $request->integer('shop_id') : '',
-                'q' => $search,
-            ],
-            'shops' => Shop::query()->orderBy('name')->get(['id', 'name', 'is_active']),
+            'filters' => ['q' => $search],
         ]);
     }
 
-    public function create(Request $request): Response
+    public function create(): Response
     {
         return Inertia::render('owner-withdrawals/Form', [
             'withdrawal' => null,
             'defaults' => [
-                'shop_id' => $request->integer('shop_id') ?: '',
                 'withdrawal_date' => today()->toDateString(),
             ],
-            'shops' => Shop::query()->active()->orderBy('name')->get(['id', 'name']),
             'recipients' => $this->recipients(),
         ]);
     }
@@ -80,16 +78,12 @@ class OwnerWithdrawalController extends Controller
         return Inertia::render('owner-withdrawals/Form', [
             'withdrawal' => [
                 'id' => $withdrawal->id,
-                'shop_id' => $withdrawal->shop_id,
                 'recipient' => $withdrawal->recipient,
                 'amount' => (string) (float) $withdrawal->amount,
                 'withdrawal_date' => $withdrawal->withdrawal_date->format('Y-m-d'),
                 'reason' => $withdrawal->reason ?? '',
             ],
             'defaults' => null,
-            'shops' => Shop::query()
-                ->where(fn ($q) => $q->where('is_active', true)->orWhere('id', $withdrawal->shop_id))
-                ->orderBy('name')->get(['id', 'name']),
             'recipients' => $this->recipients(),
         ]);
     }
@@ -108,10 +102,16 @@ class OwnerWithdrawalController extends Controller
         return back()->with('success', 'تم حذف السحب.');
     }
 
-    /** @return array<int, string> */
+    /**
+     * الأسماء التي سبق إدخالها، الأحدث استعمالاً أولاً.
+     *
+     * @return array<int, string>
+     */
     private function recipients(): array
     {
-        return Withdrawal::query()->distinct()->orderBy('recipient')->limit(100)->pluck('recipient')->all();
+        return Withdrawal::query()->groupBy('recipient')
+            ->orderByRaw('MAX(withdrawal_date) DESC, MAX(id) DESC')
+            ->limit(100)->pluck('recipient')->all();
     }
 
     /** @return array<string, mixed> */
@@ -120,13 +120,11 @@ class OwnerWithdrawalController extends Controller
         $request->merge(['amount' => Digits::normalize($request->input('amount'))]);
 
         return $request->validate([
-            'shop_id' => ['required', 'integer', Rule::exists('shops', 'id')],
             'amount' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999999'],
             'withdrawal_date' => ['required', 'date_format:Y-m-d'],
             'recipient' => ['required', 'string', 'max:120'],
             'reason' => ['nullable', 'string', 'max:255'],
         ], [], [
-            'shop_id' => 'المحل',
             'amount' => 'المبلغ',
             'withdrawal_date' => 'التاريخ',
             'recipient' => 'اسم الساحب',
