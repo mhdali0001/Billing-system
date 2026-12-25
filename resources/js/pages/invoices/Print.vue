@@ -5,12 +5,14 @@
  *
  * invoice.pending: فاتورة محفوظة على الجهاز بدون إنترنت (lib/offline.js → printable) لم تأخذ رقمها النهائي بعد:
  * تُعرض برقم مؤقت، و«رجوع» يعود للصفحة السابقة بلا طلب للخادم.
+ *
+ * الطباعة بالليرة السورية حصراً: يُطلب سعر الصرف أولاً (يُعبّأ بآخر سعر استُعمل على هذا الجهاز)،
+ * والمبالغ المحفوظة بالدولار تُحوَّل للعرض فقط.
  */
-import { computed, onMounted } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import Icon from '@/components/Icon.vue';
-import Money from '@/components/Money.vue';
-import { cents, isolate, slashDate } from '@/lib/format';
+import { cents, isolate, normalize, slashDate } from '@/lib/format';
 
 const props = defineProps({
     invoice: { type: Object, required: true },
@@ -20,7 +22,65 @@ const props = defineProps({
 const title = computed(() => `فاتورة ${isolate(props.invoice.number)}`);
 const hasDiscount = computed(() => cents(props.invoice.discount) > 0);
 
-const print = () => window.print();
+// ---------- سعر الصرف ----------
+
+const RATE_KEY = 'damas.print.rate';
+
+function savedRate() {
+    try {
+        return localStorage.getItem(RATE_KEY) ?? '';
+    } catch {
+        return '';
+    }
+}
+
+const rateInput = ref(savedRate());
+const rateField = ref(null);
+const asked = ref(false);
+const rate = computed(() => {
+    const value = Number(normalize(rateInput.value));
+    return Number.isFinite(value) && value > 0 ? value : null;
+});
+
+/** المبلغ بالليرة كما سيُطبع (ليرات صحيحة) */
+const pounds = (usd) => Math.round((cents(usd) * (rate.value ?? 0)) / 100);
+const lira = (value) => value.toLocaleString('en-US');
+
+const sum = (values) => values.reduce((total, value) => total + value, 0);
+
+// المجموع هو مجموع الأسطر المطبوعة حتى لا تختلف الورقة بليرة بسبب التقريب
+const subtotal = computed(() => sum(props.invoice.items.map((item) => pounds(item.line_total))));
+const discount = computed(() => pounds(props.invoice.discount));
+const total = computed(() => subtotal.value - discount.value);
+
+const plan = computed(() => {
+    const source = props.invoice.plan;
+    if (!source) return null;
+    const downCents = cents(props.invoice.total) - sum(source.installments.map((row) => cents(row.amount)));
+    const rows = source.installments.map((row) => ({ ...row, pounds: pounds(row.amount) }));
+    // آخر قسط يأخذ فرق التقريب، فمجموع الأقساط والدفعة الأولى يساوي الإجمالي
+    if (rows.length) {
+        const last = rows[rows.length - 1];
+        last.pounds += total.value - pounds(downCents / 100) - sum(rows.map((row) => row.pounds));
+    }
+    const paid = source.remaining > 0 ? pounds(source.paid) : total.value;
+    return { frequency: source.frequency, rows, paid, remaining: total.value - paid };
+});
+
+async function print() {
+    if (!rate.value) {
+        asked.value = true;
+        rateField.value?.focus();
+        return;
+    }
+    try {
+        localStorage.setItem(RATE_KEY, normalize(rateInput.value));
+    } catch {
+        // يُطلب السعر من جديد في المرة القادمة
+    }
+    await nextTick();
+    window.print();
+}
 
 // فاتورة محفوظة على الجهاز: فُتحت هذه الصفحة بلا خادم (router.push)، فالرجوع من سجل المتصفح
 const goBack = () => {
@@ -28,22 +88,9 @@ const goBack = () => {
     else router.visit(route('invoices.create'));
 };
 
-// ?auto=1: الطباعة مباشرة بعد تحميل الخطوط والصور حتى لا تخرج الورقة بخط بديل أو بلا شعار
-onMounted(async () => {
-    if (!props.autoPrint) return;
-    await document.fonts.ready;
-    await Promise.all(
-        [...document.images]
-            .filter((img) => !img.complete)
-            .map(
-                (img) =>
-                    new Promise((resolve) => {
-                        img.addEventListener('load', resolve, { once: true });
-                        img.addEventListener('error', resolve, { once: true });
-                    }),
-            ),
-    );
-    print();
+// ?auto=1: ننتقل لحقل سعر الصرف مباشرة؛ الطباعة بعد تأكيده
+onMounted(() => {
+    if (props.autoPrint) rateField.value?.focus();
 });
 </script>
 
@@ -54,10 +101,23 @@ onMounted(async () => {
         <div class="no-print mx-auto mb-4 flex max-w-[760px] items-center justify-between px-4">
             <button v-if="invoice.pending" type="button" class="btn btn-ghost" @click="goBack"><Icon name="arrow" class="h-4 w-4" /> رجوع</button>
             <Link v-else :href="route('invoices.show', invoice.id)" class="btn btn-ghost"><Icon name="arrow" class="h-4 w-4" /> رجوع للفاتورة</Link>
-            <button type="button" class="btn btn-primary" @click="print"><Icon name="printer" class="h-4 w-4" /> طباعة</button>
         </div>
 
-        <article class="sheet mx-auto max-w-[760px] overflow-hidden bg-white shadow-sm ring-1 ring-aubergine-100 sm:rounded-2xl">
+        <form class="no-print card mx-auto mb-4 flex max-w-[760px] flex-wrap items-end gap-3 p-4" @submit.prevent="print">
+            <div class="min-w-48 flex-1">
+                <label for="rate" class="label">سعر الصرف (ليرة سورية لكل دولار)</label>
+                <input id="rate" ref="rateField" v-model="rateInput" type="text" inputmode="decimal" dir="ltr" autocomplete="off" class="input tabular-nums" :class="{ 'input-error': asked && !rate }" />
+                <p v-if="asked && !rate" class="field-error">أدخل سعر الصرف قبل الطباعة.</p>
+                <p v-else class="hint">تأكد من سعر اليوم. الفاتورة تُطبع بالليرة السورية.</p>
+            </div>
+            <button type="submit" class="btn btn-primary"><Icon name="printer" class="h-4 w-4" /> طباعة بالليرة</button>
+        </form>
+
+        <p v-if="!rate" class="no-print mx-auto max-w-[760px] px-4 text-center text-sm text-aubergine-500">أدخل سعر الصرف لعرض الفاتورة.</p>
+        <!-- من قائمة المتصفح (Ctrl+P) قبل إدخال السعر -->
+        <p v-if="!rate" class="hidden print:block">أدخل سعر الصرف في صفحة الطباعة أولاً.</p>
+
+        <article v-if="rate" class="sheet mx-auto max-w-[760px] overflow-hidden bg-white shadow-sm ring-1 ring-aubergine-100 sm:rounded-2xl">
             <header class="flex items-start justify-between gap-6 px-8 pt-8 pb-6">
                 <div class="flex items-center gap-4">
                     <img src="/brand/mark.svg" alt="" class="h-16 w-16" />
@@ -98,8 +158,8 @@ onMounted(async () => {
                             <th class="py-2 text-start font-semibold">#</th>
                             <th class="py-2 text-start font-semibold">المنتج</th>
                             <th class="py-2 text-end font-semibold">الكمية</th>
-                            <th class="py-2 text-end font-semibold">سعر القطعة</th>
-                            <th class="py-2 text-end font-semibold">المجموع</th>
+                            <th class="py-2 text-end font-semibold">سعر القطعة (ل.س)</th>
+                            <th class="py-2 text-end font-semibold">المجموع (ل.س)</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -107,8 +167,8 @@ onMounted(async () => {
                             <td class="py-2.5 tabular-nums text-aubergine-400">{{ index + 1 }}</td>
                             <td class="py-2.5 font-medium"><bdi>{{ item.product_name }}</bdi></td>
                             <td class="py-2.5 text-end tabular-nums">{{ item.quantity }}</td>
-                            <td class="py-2.5 text-end tabular-nums"><Money :value="item.unit_price" /></td>
-                            <td class="py-2.5 text-end font-semibold tabular-nums"><Money :value="item.line_total" /></td>
+                            <td class="py-2.5 text-end tabular-nums"><bdi dir="ltr">{{ lira(pounds(item.unit_price)) }}</bdi></td>
+                            <td class="py-2.5 text-end font-semibold tabular-nums"><bdi dir="ltr">{{ lira(pounds(item.line_total)) }}</bdi></td>
                         </tr>
                     </tbody>
                 </table>
@@ -116,27 +176,27 @@ onMounted(async () => {
                 <div class="mt-4 flex justify-end">
                     <dl class="w-64 space-y-2 text-sm">
                         <template v-if="hasDiscount">
-                            <div class="flex justify-between"><dt class="text-aubergine-500">المجموع</dt><dd class="tabular-nums"><Money :value="invoice.subtotal" /></dd></div>
-                            <div class="flex justify-between"><dt class="text-aubergine-500">الخصم</dt><dd class="tabular-nums"><Money :value="-Number(invoice.discount)" /></dd></div>
+                            <div class="flex justify-between"><dt class="text-aubergine-500">المجموع</dt><dd class="tabular-nums"><bdi dir="ltr">{{ lira(subtotal) }}</bdi> ل.س</dd></div>
+                            <div class="flex justify-between"><dt class="text-aubergine-500">الخصم</dt><dd class="tabular-nums"><bdi dir="ltr">{{ lira(-discount) }}</bdi> ل.س</dd></div>
                         </template>
                         <div class="pattern flex items-center justify-between rounded-xl bg-aubergine-700 px-4 py-3 text-white">
                             <dt class="font-semibold">الإجمالي</dt>
-                            <dd class="text-xl font-semibold tabular-nums"><Money :value="invoice.total" /></dd>
+                            <dd class="text-xl font-semibold tabular-nums"><bdi dir="ltr">{{ lira(total) }}</bdi> ل.س</dd>
                         </div>
                     </dl>
                 </div>
 
-                <div v-if="invoice.plan" class="mt-6">
+                <div v-if="plan" class="mt-6">
                     <div class="flex flex-wrap justify-between gap-2 border-b-2 border-aubergine-700 pb-2 text-sm font-semibold text-aubergine-700">
-                        <span>البيع بالتقسيط ({{ invoice.plan.frequency }})</span>
-                        <span>المدفوع <Money :value="invoice.plan.paid" /> · المتبقي <Money :value="invoice.plan.remaining" /></span>
+                        <span>البيع بالتقسيط ({{ plan.frequency }})</span>
+                        <span>المدفوع <bdi dir="ltr">{{ lira(plan.paid) }}</bdi> ل.س · المتبقي <bdi dir="ltr">{{ lira(plan.remaining) }}</bdi> ل.س</span>
                     </div>
                     <table class="w-full text-sm">
                         <tbody>
-                            <tr v-for="row in invoice.plan.installments" :key="row.sequence" class="border-b border-aubergine-100">
+                            <tr v-for="row in plan.rows" :key="row.sequence" class="border-b border-aubergine-100">
                                 <td class="py-1.5">قسط {{ row.sequence }}</td>
                                 <td class="py-1.5 tabular-nums"><bdi dir="ltr">{{ slashDate(row.due_date) }}</bdi></td>
-                                <td class="py-1.5 text-end tabular-nums"><Money :value="row.amount" /></td>
+                                <td class="py-1.5 text-end tabular-nums"><bdi dir="ltr">{{ lira(row.pounds) }}</bdi> ل.س</td>
                                 <td class="py-1.5 text-end text-xs text-aubergine-500">{{ row.status === 'paid' ? 'مسدد' : row.paid > 0 ? 'مسدد جزئياً' : '' }}</td>
                             </tr>
                         </tbody>

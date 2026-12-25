@@ -42,7 +42,7 @@ const totals = computed(() => {
         <Link :href="route('shops.create')" class="btn btn-primary mt-3">إنشاء محل</Link>
     </EmptyState>
     <div v-else class="overflow-x-auto">
-        <table class="data-table">
+        <table class="data-table stack">
             <thead>
                 <tr>
                     <th>المحل</th>
@@ -66,47 +66,47 @@ const totals = computed(() => {
                         >
                         <span v-if="!row.shop.is_active" class="badge badge-gray ms-1">معطّل</span>
                     </td>
-                    <td class="num">{{ number(row.invoices_count) }}</td>
-                    <td class="num"><Money :value="row.sales" /></td>
-                    <td class="num"><Money :value="row.gross_profit" /></td>
-                    <td class="num text-aubergine-600"><Money :value="row.commissions" /></td>
-                    <td class="num text-aubergine-600"><Money :value="row.expenses" /></td>
-                    <td class="num font-semibold"><Money :value="row.net_profit" tone /></td>
-                    <td class="num text-aubergine-600"><Money :value="row.withdrawals" /></td>
-                    <td class="num font-semibold"><Money :value="row.balance" tone /></td>
+                    <td data-label="الفواتير" class="num">{{ number(row.invoices_count) }}</td>
+                    <td data-label="المبيعات" class="num"><Money :value="row.sales" /></td>
+                    <td data-label="الربح الإجمالي" class="num"><Money :value="row.gross_profit" /></td>
+                    <td data-label="العمولات" class="num text-aubergine-600"><Money :value="row.commissions" /></td>
+                    <td data-label="المصاريف" class="num text-aubergine-600"><Money :value="row.expenses" /></td>
+                    <td data-label="صافي الربح" class="num font-semibold"><Money :value="row.net_profit" tone /></td>
+                    <td data-label="سحوبات المالك" class="num text-aubergine-600"><Money :value="row.withdrawals" /></td>
+                    <td data-label="المتبقي" class="num font-semibold"><Money :value="row.balance" tone /></td>
                 </tr>
                 <tr v-if="general > 0">
                     <td class="whitespace-nowrap text-aubergine-600">
                         مصاريف عامة <span class="hidden text-xs text-aubergine-400 sm:inline">(غير مرتبطة بمحل)</span>
                     </td>
-                    <td class="num text-aubergine-400">—</td>
-                    <td class="num text-aubergine-400">—</td>
-                    <td class="num text-aubergine-400">—</td>
-                    <td class="num text-aubergine-400">—</td>
-                    <td class="num text-aubergine-600"><Money :value="general" /></td>
-                    <td class="num"><Money :value="-general" tone /></td>
-                    <td class="num text-aubergine-400">—</td>
-                    <td class="num"><Money :value="-general" tone /></td>
+                    <td data-label="الفواتير" class="num text-aubergine-400 max-sm:hidden">—</td>
+                    <td data-label="المبيعات" class="num text-aubergine-400 max-sm:hidden">—</td>
+                    <td data-label="الربح الإجمالي" class="num text-aubergine-400 max-sm:hidden">—</td>
+                    <td data-label="العمولات" class="num text-aubergine-400 max-sm:hidden">—</td>
+                    <td data-label="المصاريف" class="num text-aubergine-600"><Money :value="general" /></td>
+                    <td data-label="صافي الربح" class="num"><Money :value="-general" tone /></td>
+                    <td data-label="سحوبات المالك" class="num text-aubergine-400 max-sm:hidden">—</td>
+                    <td data-label="المتبقي" class="num"><Money :value="-general" tone /></td>
                 </tr>
                 <tr v-if="salaries > 0">
                     <td class="whitespace-nowrap text-aubergine-600">رواتب البائعين</td>
-                    <td v-for="n in 5" :key="n" class="num text-aubergine-400">—</td>
-                    <td class="num"><Money :value="-salaries" tone /></td>
-                    <td class="num text-aubergine-400">—</td>
-                    <td class="num"><Money :value="-salaries" tone /></td>
+                    <td v-for="n in 5" :key="n" class="num text-aubergine-400 max-sm:hidden">—</td>
+                    <td data-label="صافي الربح" class="num"><Money :value="-salaries" tone /></td>
+                    <td class="num text-aubergine-400 max-sm:hidden">—</td>
+                    <td data-label="المتبقي" class="num"><Money :value="-salaries" tone /></td>
                 </tr>
             </tbody>
             <tfoot>
                 <tr>
                     <td>المجموع</td>
-                    <td class="num">{{ number(totals.invoices_count) }}</td>
-                    <td class="num"><Money :value="totals.sales" /></td>
-                    <td class="num"><Money :value="totals.gross_profit" /></td>
-                    <td class="num"><Money :value="totals.commissions" /></td>
-                    <td class="num"><Money :value="totals.expenses" /></td>
-                    <td class="num"><Money :value="totals.net_profit" tone /></td>
-                    <td class="num"><Money :value="totals.withdrawals" /></td>
-                    <td class="num"><Money :value="totals.balance" tone /></td>
+                    <td data-label="الفواتير" class="num">{{ number(totals.invoices_count) }}</td>
+                    <td data-label="المبيعات" class="num"><Money :value="totals.sales" /></td>
+                    <td data-label="الربح الإجمالي" class="num"><Money :value="totals.gross_profit" /></td>
+                    <td data-label="العمولات" class="num"><Money :value="totals.commissions" /></td>
+                    <td data-label="المصاريف" class="num"><Money :value="totals.expenses" /></td>
+                    <td data-label="صافي الربح" class="num"><Money :value="totals.net_profit" tone /></td>
+                    <td data-label="سحوبات المالك" class="num"><Money :value="totals.withdrawals" /></td>
+                    <td data-label="المتبقي" class="num"><Money :value="totals.balance" tone /></td>
                 </tr>
             </tfoot>
         </table>

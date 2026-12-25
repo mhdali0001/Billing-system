@@ -128,7 +128,7 @@ const print = () => window.print();
             <div class="card-header"><h2 class="card-title"><Icon name="users" /> أداء البائعين</h2></div>
             <EmptyState v-if="sellers.length === 0" title="لا توجد مبيعات في هذه الفترة" icon="users" />
             <div v-else class="overflow-x-auto">
-                <table class="data-table">
+                <table class="data-table stack">
                     <thead>
                         <tr>
                             <th>البائع</th>
@@ -147,10 +147,10 @@ const print = () => window.print();
                                     <div class="h-full rounded-full bg-chart" :style="{ width: bar(sellers, row) }"></div>
                                 </div>
                             </td>
-                            <td class="num">{{ number(row.invoices_count) }}</td>
-                            <td class="num"><Money :value="row.sales" /></td>
-                            <td class="num"><Money :value="row.profit" tone /></td>
-                            <td class="num text-aubergine-600"><Money :value="row.commission" /></td>
+                            <td data-label="الفواتير" class="num">{{ number(row.invoices_count) }}</td>
+                            <td data-label="المبيعات" class="num"><Money :value="row.sales" /></td>
+                            <td data-label="الربح" class="num"><Money :value="row.profit" tone /></td>
+                            <td data-label="العمولة" class="num text-aubergine-600"><Money :value="row.commission" /></td>
                             <td class="num hidden text-aubergine-600 sm:table-cell"><Money :value="average(row)" /></td>
                         </tr>
                     </tbody>
@@ -165,7 +165,7 @@ const print = () => window.print();
         </div>
         <EmptyState v-if="products.length === 0" title="لا توجد مبيعات في هذه الفترة" icon="tag" />
         <div v-else class="overflow-x-auto">
-            <table class="data-table">
+            <table class="data-table stack">
                 <thead>
                     <tr>
                         <th class="hidden w-10 sm:table-cell">#</th>
@@ -195,8 +195,8 @@ const print = () => window.print();
                             </div>
                         </td>
                         <td class="num hidden sm:table-cell">{{ quantity(row.quantity) }}</td>
-                        <td class="num"><Money :value="row.sales" /></td>
-                        <td class="num"><Money :value="row.profit" tone /></td>
+                        <td data-label="المبيعات" class="num"><Money :value="row.sales" /></td>
+                        <td data-label="الربح" class="num"><Money :value="row.profit" tone /></td>
                     </tr>
                 </tbody>
             </table>

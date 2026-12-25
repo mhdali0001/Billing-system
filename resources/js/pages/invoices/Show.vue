@@ -117,7 +117,7 @@ function restore() {
                     <span class="badge badge-gray">{{ invoice.items.length }} {{ invoice.items.length === 1 ? 'منتج' : 'منتجات' }}</span>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="data-table">
+                    <table class="data-table stack stack-3">
                         <thead>
                             <tr>
                                 <th class="w-10">#</th>
@@ -131,13 +131,13 @@ function restore() {
                         </thead>
                         <tbody>
                             <tr v-for="(item, index) in invoice.items" :key="item.id">
-                                <td class="text-aubergine-400 tabular-nums">{{ index + 1 }}</td>
+                                <td class="text-aubergine-400 tabular-nums max-sm:hidden">{{ index + 1 }}</td>
                                 <td class="font-medium text-aubergine-800"><bdi>{{ item.product_name }}</bdi></td>
-                                <td class="num">{{ item.quantity }}</td>
-                                <td class="num"><Money :value="item.unit_price" /></td>
-                                <td class="num text-aubergine-500"><Money :value="item.unit_cost" /></td>
-                                <td class="num font-semibold"><Money :value="item.line_total" /></td>
-                                <td class="num"><Money :value="item.line_profit" tone /></td>
+                                <td data-label="الكمية" class="num">{{ item.quantity }}</td>
+                                <td data-label="السعر" class="num"><Money :value="item.unit_price" /></td>
+                                <td data-label="التكلفة" class="num text-aubergine-500"><Money :value="item.unit_cost" /></td>
+                                <td data-label="المجموع" class="num font-semibold"><Money :value="item.line_total" /></td>
+                                <td data-label="الربح" class="num"><Money :value="item.line_profit" tone /></td>
                             </tr>
                         </tbody>
                     </table>

@@ -160,7 +160,7 @@
 @layer components {
     /* ---------- رأس الصفحة الباذنجاني ---------- */
     .hero {
-        @apply relative isolate overflow-hidden rounded-3xl bg-linear-to-bl from-aubergine-700 to-aubergine-950 text-white shadow-raised;
+        @apply relative isolate overflow-hidden rounded-2xl bg-linear-to-bl sm:rounded-3xl from-aubergine-700 to-aubergine-950 text-white shadow-raised;
         print-color-adjust: exact;
         -webkit-print-color-adjust: exact;
     }
@@ -168,6 +168,18 @@
     .hero::after {
         content: '';
         @apply absolute inset-y-6 start-0 w-1 rounded-e-full bg-apricot-400;
+    }
+    /* على الجوال: الأزرار تملأ السطر بالتساوي */
+    @media (width < 40rem) {
+        .hero-actions {
+            width: 100%;
+        }
+        .hero-actions > * {
+            flex: 1 1 0%;
+        }
+        .hero-actions > .btn {
+            flex-basis: auto;
+        }
     }
     /* الأزرار فوق الخلفية الداكنة: الأساسي مشمشي والباقي شفاف */
     .hero-actions .btn-primary {
@@ -357,6 +369,45 @@
     }
     .data-table .num {
         @apply text-end tabular-nums whitespace-nowrap;
+    }
+
+    /* على الجوال: الجدول العريض .stack يصير بطاقات — أول خلية عنوان البطاقة،
+       والباقي في عمودين، واسم كل رقم من data-label */
+    @media (width < 40rem) {
+        .data-table.stack,
+        .data-table.stack :is(tbody, tfoot) {
+            display: block;
+        }
+        .data-table.stack.stack-3 tr {
+            @apply grid-cols-3;
+        }
+        .data-table.stack thead {
+            display: none;
+        }
+        .data-table.stack tr {
+            @apply grid grid-cols-2 gap-x-4 gap-y-3 border-b border-aubergine-100 px-4 py-4;
+        }
+        .data-table.stack :is(tbody, tfoot):last-child tr:last-child {
+            @apply border-b-0;
+        }
+        .data-table.stack tfoot tr {
+            @apply bg-aubergine-50/70;
+        }
+        .data-table.stack tr td {
+            display: block;
+            min-width: 0;
+            border: 0;
+            background: transparent;
+            padding: 0;
+            text-align: start;
+        }
+        .data-table.stack tr td:not([data-label]) {
+            grid-column: 1 / -1;
+        }
+        .data-table.stack tr td[data-label]::before {
+            content: attr(data-label);
+            @apply mb-0.5 block text-[11px] font-medium text-aubergine-500;
+        }
     }
 
     /* ---------- الشارات ---------- */

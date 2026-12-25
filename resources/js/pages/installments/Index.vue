@@ -46,7 +46,7 @@ function search(status = props.filters.status) {
         <EmptyState v-if="!invoices.data.length" title="لا توجد فواتير هنا" icon="calendar" />
         <template v-else>
             <div class="overflow-x-auto">
-                <table class="data-table">
+                <table class="data-table stack">
                     <thead>
                         <tr>
                             <th>الزبون</th>
@@ -63,14 +63,14 @@ function search(status = props.filters.status) {
                                 <div class="font-semibold text-aubergine-800"><bdi>{{ invoice.customer_name || 'زبون غير مسمى' }}</bdi></div>
                                 <a v-if="invoice.customer_phone" :href="`tel:${invoice.customer_phone}`" class="text-xs text-aubergine-500 hover:underline" dir="ltr">{{ invoice.customer_phone }}</a>
                             </td>
-                            <td>
+                            <td class="max-sm:col-span-full">
                                 <Link :href="route('invoices.show', invoice.id)" class="font-semibold whitespace-nowrap tabular-nums text-aubergine-700 hover:underline">{{ invoice.number }}</Link>
                                 <div class="text-xs text-aubergine-500">{{ invoice.shop }}<template v-if="isAdmin"> · {{ invoice.seller }}</template></div>
                             </td>
                             <td class="num hidden md:table-cell"><Money :value="invoice.total" /></td>
                             <td class="num hidden md:table-cell"><Money :value="invoice.paid" /></td>
-                            <td class="num font-semibold"><Money :value="invoice.remaining" /></td>
-                            <td class="whitespace-nowrap">
+                            <td data-label="المتبقي" class="num font-semibold"><Money :value="invoice.remaining" /></td>
+                            <td data-label="الاستحقاق" class="whitespace-nowrap">
                                 <template v-if="invoice.next_due">
                                     <bdi dir="ltr" class="tabular-nums">{{ slashDate(invoice.next_due) }}</bdi>
                                     <span v-if="invoice.overdue" class="badge badge-red ms-1">متأخر</span>

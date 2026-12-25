@@ -13,7 +13,7 @@
  * - shops: إن مُرِّر يظهر حقل المحل (مربوط بـ filters.shop_id).
  * عناصر الـ slot تكون أبناء مباشرين للنموذج (div لكل حقل) حتى تأخذ نصف السطر على الجوال.
  */
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import Icon from './Icon.vue';
 
@@ -25,6 +25,9 @@ const props = defineProps({
 });
 
 const page = usePage();
+
+// على الجوال تُطوى الحقول خلف زر حتى لا تأخذ نصف الشاشة
+const open = ref(false);
 
 const state = reactive({
     period: props.range.period,
@@ -52,8 +55,15 @@ function onPeriodChange() {
 <template>
     <form
         class="card no-print mb-6 flex flex-wrap items-end gap-3 p-3 sm:p-4 max-sm:[&_.input]:w-full max-sm:[&>div]:min-w-[calc(50%-0.375rem)] max-sm:[&>div]:flex-1"
+        :class="{ 'max-sm:[&>:not(.filter-toggle)]:hidden': !open }"
         @submit.prevent="submit"
     >
+        <button type="button" class="filter-toggle flex w-full items-center gap-2 text-sm font-semibold text-aubergine-800 sm:hidden" :aria-expanded="open ? 'true' : 'false'" @click="open = !open">
+            <Icon name="filter" class="h-4 w-4 text-aubergine-500" /> الفلاتر
+            <span class="ms-auto text-xs font-normal text-aubergine-500">{{ range.label }}</span>
+            <Icon name="chevron-down" class="h-4 w-4 text-aubergine-400 transition-transform" :class="{ 'rotate-180': open }" />
+        </button>
+
         <div>
             <label for="period" class="label text-xs">الفترة</label>
             <select id="period" v-model="state.period" class="input w-40 py-2" @change="onPeriodChange">
@@ -89,7 +99,7 @@ function onPeriodChange() {
         </button>
 
         <p
-            class="inline-flex items-center gap-1.5 self-center rounded-full bg-aubergine-50 px-3 py-1.5 text-xs text-aubergine-600 ring-1 ring-aubergine-100 ring-inset max-sm:w-full max-sm:justify-center sm:ms-auto"
+            class="inline-flex items-center gap-1.5 self-center rounded-full bg-aubergine-50 px-3 py-1.5 text-xs text-aubergine-600 ring-1 ring-aubergine-100 ring-inset max-sm:hidden sm:ms-auto"
         >
             <Icon name="calendar" class="h-3.5 w-3.5 text-aubergine-400" />
             {{ range.label }}
