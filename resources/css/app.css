@@ -1,0 +1,461 @@
+@import 'tailwindcss';
+
+@source '../views/**/*.blade.php';
+@source '../js/**/*.{js,vue}';
+
+/* شاشات بارتفاع كافٍ: يظهر عليها شريط النقش أسفل القائمة الجانبية */
+@custom-variant tall (@media (min-height: 760px));
+
+/* مسافة أسفل المحتوى على الجوال حتى لا يغطي الشريط السفلي آخر الصفحة */
+@utility pb-bottom-nav {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+}
+
+/*
+ * هوية «البيت الدمشقي»
+ *   باذنجاني القاشاني  #46213F   (aubergine-700)
+ *   أبيض الكلس        #F4F6F2   (kils)
+ *   أخضر القاشاني      #A9C29B   (kashani-300)
+ *   مشمشي             #F2A65A   (apricot-400)
+ * الخطوط: Reem Kufi لعناوين الصفحات، IBM Plex Sans Arabic للنصوص والأرقام وعناوين الأقسام.
+ */
+@theme {
+    --font-sans: 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Reem Kufi', 'IBM Plex Sans Arabic', ui-sans-serif, sans-serif;
+
+    --color-kils: #f4f6f2;
+
+    --color-aubergine-50: #f8f4f7;
+    --color-aubergine-100: #efe5ec;
+    --color-aubergine-200: #ddc9d8;
+    --color-aubergine-300: #c2a2bb;
+    /* أغمق قليلاً من الدرجة الطبيعية ليبقى النص الثانوي الصغير مقروءاً (تباين ≥ 4.5:1 على الأبيض والكلس) */
+    --color-aubergine-400: #8a6082;
+    --color-aubergine-500: #7d5576;
+    --color-aubergine-600: #61385a;
+    --color-aubergine-700: #46213f;
+    --color-aubergine-800: #381a32;
+    --color-aubergine-900: #2a1326;
+    --color-aubergine-950: #1c0c19;
+
+    --color-kashani-50: #f4f8f2;
+    --color-kashani-100: #e6efe1;
+    --color-kashani-200: #cfdfc6;
+    --color-kashani-300: #a9c29b;
+    --color-kashani-400: #8fae7f;
+    --color-kashani-500: #739565;
+    --color-kashani-600: #5a7a4e;
+    --color-kashani-700: #46603d;
+    --color-kashani-800: #374c31;
+    --color-kashani-900: #2b3b27;
+
+    --color-apricot-50: #fef7f0;
+    --color-apricot-100: #fdebd9;
+    --color-apricot-200: #fad4ae;
+    --color-apricot-300: #f6bd84;
+    --color-apricot-400: #f2a65a;
+    --color-apricot-500: #e88d36;
+    --color-apricot-600: #cc7020;
+    --color-apricot-700: #a5561a;
+    --color-apricot-800: #85451a;
+
+    /* للخسارة فقط — غير موجود في الهوية لكنه ضروري لوضوح الأرقام */
+    --color-loss-50: #fcf0ee;
+    --color-loss-100: #f8dcd8;
+    --color-loss-200: #efbab3;
+    --color-loss-600: #b5463a;
+    --color-loss-700: #993a30;
+
+    /* لون أعمدة الرسم البياني: درجة من الباذنجاني تجتاز فحوص الوضوح */
+    --color-chart: #8b4a80;
+    --color-chart-hover: #a5649a;
+
+    /* ظلال بلون الباذنجاني (لا رمادية) حتى تنسجم مع الخلفية */
+    --shadow-card: 0 1px 2px 0 rgb(70 33 63 / 0.04), 0 1px 3px 0 rgb(70 33 63 / 0.05);
+    --shadow-raised: 0 2px 4px -1px rgb(70 33 63 / 0.06), 0 12px 28px -8px rgb(70 33 63 / 0.18);
+    --shadow-control: 0 1px 2px 0 rgb(70 33 63 / 0.05);
+
+    --animate-page-in: page-in 0.22s ease-out backwards;
+    --animate-pop-in: pop-in 0.14s ease-out backwards;
+
+    @keyframes page-in {
+        from {
+            opacity: 0;
+            transform: translateY(6px);
+        }
+    }
+
+    @keyframes pop-in {
+        from {
+            opacity: 0;
+            transform: translateY(-4px) scale(0.98);
+        }
+    }
+}
+
+@layer base {
+    html {
+        -webkit-tap-highlight-color: transparent;
+        scrollbar-color: var(--color-aubergine-200) transparent;
+    }
+
+    /* العنصر الذي ينتقل إليه التركيز لا يختبئ خلف الشريط السفلي على الجوال */
+    @media (width < 64rem) {
+        html {
+            scroll-padding-bottom: 6rem;
+        }
+    }
+    /* نموذج الفاتورة: شريط الحفظ الثابت فوق الشريط السفلي */
+    @media (width < 80rem) {
+        html:has(.save-bar) {
+            scroll-padding-bottom: 10rem;
+        }
+    }
+
+    body {
+        @apply bg-kils font-sans text-aubergine-900 antialiased;
+        text-rendering: optimizeLegibility;
+    }
+
+    /* الخط الكوفي لعنوان الصفحة فقط؛ عناوين الأقسام والبطاقات بخط النص لتبقى هادئة ومقروءة */
+    h1 {
+        @apply font-display text-aubergine-700;
+    }
+
+    h2,
+    h3 {
+        @apply font-sans text-aubergine-800;
+    }
+
+    input[type='number']::-webkit-inner-spin-button,
+    input[type='number']::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+    input[type='number'] {
+        -moz-appearance: textfield;
+    }
+
+    ::selection {
+        @apply bg-apricot-200 text-aubergine-900;
+    }
+
+    /* حلقة تركيز واضحة لمستخدمي لوحة المفاتيح (الحقول لها حلقتها الخاصة في .input) */
+    :where(a, button, summary, [tabindex]):focus-visible {
+        outline: 2px solid var(--color-apricot-400);
+        outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+@layer components {
+    /* ---------- البطاقات ---------- */
+    .card {
+        @apply rounded-2xl border border-aubergine-100/80 bg-white shadow-card;
+    }
+
+    /* رأس البطاقة: عنوان القسم وإجراءاته، يفصله خط رفيع عن المحتوى */
+    .card-header {
+        @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-aubergine-100/70 px-5 py-4 sm:px-6;
+    }
+    .card-title {
+        @apply flex items-center gap-2.5 text-base font-semibold text-aubergine-800;
+    }
+    .card-title > svg {
+        @apply h-5 w-5 text-aubergine-400;
+    }
+    .card-meta {
+        @apply text-xs text-aubergine-500;
+    }
+    .card-body {
+        @apply p-5 sm:p-6;
+    }
+    .card-link {
+        @apply inline-flex items-center gap-1 rounded-lg text-sm font-medium text-aubergine-600 transition-colors hover:text-aubergine-800;
+    }
+    /* ذيل البطاقة: أزرار الحفظ في النماذج */
+    .card-footer {
+        @apply flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-aubergine-100/70 bg-aubergine-50/40 px-5 py-4 sm:px-6;
+    }
+
+    /* مربع أيقونة ملوّن (بطاقات الأرقام، رؤوس الأقسام) */
+    .icon-chip {
+        @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-aubergine-50 text-aubergine-600 ring-1 ring-aubergine-100 ring-inset;
+    }
+    .icon-chip > svg {
+        @apply h-5 w-5;
+    }
+    .icon-chip-green {
+        @apply bg-kashani-50 text-kashani-700 ring-kashani-200/70;
+    }
+    .icon-chip-apricot {
+        @apply bg-apricot-50 text-apricot-700 ring-apricot-200/70;
+    }
+    .icon-chip-loss {
+        @apply bg-loss-50 text-loss-700 ring-loss-100;
+    }
+    .icon-chip-solid {
+        @apply bg-aubergine-700 text-white ring-aubergine-800;
+    }
+
+    /* ---------- الأزرار ---------- */
+    .btn {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-apricot-400 active:translate-y-px disabled:pointer-events-none disabled:opacity-60;
+    }
+    .btn-primary {
+        @apply bg-aubergine-700 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_1px_2px_rgb(28_12_25/0.25)] hover:bg-aubergine-800 active:bg-aubergine-900;
+    }
+    .btn-accent {
+        @apply bg-apricot-400 text-aubergine-900 shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_1px_2px_rgb(28_12_25/0.2)] hover:bg-apricot-300;
+    }
+    .btn-secondary {
+        @apply border border-aubergine-200 bg-white text-aubergine-700 shadow-control hover:border-aubergine-300 hover:bg-aubergine-50;
+    }
+    .btn-danger {
+        @apply border border-loss-200 bg-white text-loss-700 shadow-control hover:border-loss-600/40 hover:bg-loss-50;
+    }
+    .btn-danger-solid {
+        @apply bg-loss-600 text-white shadow-[0_1px_2px_rgb(28_12_25/0.2)] hover:bg-loss-700;
+    }
+    .btn-ghost {
+        @apply text-aubergine-600 hover:bg-aubergine-100/60 hover:text-aubergine-800;
+    }
+    .btn-sm {
+        @apply gap-1.5 rounded-lg px-3 py-1.5 text-xs;
+    }
+    .btn-lg {
+        @apply px-5 py-3 text-base;
+    }
+    /* زر أيقونة مربع (تعديل، حذف، طباعة داخل الجداول) */
+    .btn-icon {
+        @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-aubergine-500 transition-colors hover:bg-aubergine-100/70 hover:text-aubergine-800;
+    }
+    .btn-icon-danger {
+        @apply hover:bg-loss-50 hover:text-loss-700;
+    }
+
+    /* ---------- الحقول ---------- */
+    .label {
+        @apply mb-1.5 block text-sm font-medium text-aubergine-700;
+    }
+    .label-optional {
+        @apply text-xs font-normal text-aubergine-400;
+    }
+    .input {
+        @apply block w-full rounded-xl border border-aubergine-200 bg-white px-3.5 py-2.5 text-sm text-aubergine-900 shadow-control transition placeholder:text-aubergine-400 hover:border-aubergine-300 focus:border-aubergine-500 focus:ring-4 focus:ring-aubergine-100 focus:outline-none disabled:bg-aubergine-50;
+    }
+    /* سهم القائمة المنسدلة على الطرف الأيسر (نهاية السطر في الواجهة العربية) */
+    select.input {
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%238a6082' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6' d='m6 8 4 4 4-4'/%3e%3c/svg%3e");
+        background-position: left 0.7rem center;
+        background-repeat: no-repeat;
+        background-size: 1.15rem;
+        padding-inline-end: 2.4rem;
+        cursor: pointer;
+    }
+    .input-error {
+        @apply border-loss-600 hover:border-loss-600 focus:border-loss-600 focus:ring-loss-100;
+    }
+    .field-error {
+        @apply mt-1.5 text-xs text-loss-700;
+    }
+    .hint {
+        @apply mt-1.5 text-xs text-aubergine-500;
+    }
+    .checkbox {
+        @apply h-4 w-4 shrink-0 cursor-pointer rounded accent-aubergine-700;
+    }
+    /* خيار قابل للنقر (مربع اختيار أو زر راديو مع نص) */
+    .choice {
+        @apply flex cursor-pointer items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 transition-colors hover:bg-kils has-checked:border-aubergine-200 has-checked:bg-aubergine-50/70;
+    }
+
+    /* زر صغير بيضاوي: منتج للإضافة السريعة، أو خيار (راديو) من عدة خيارات قليلة */
+    .chip {
+        @apply relative inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-aubergine-200 bg-white px-3.5 text-sm font-medium whitespace-nowrap text-aubergine-700 transition-colors hover:border-aubergine-300 hover:bg-aubergine-50 has-checked:border-aubergine-700 has-checked:bg-aubergine-700 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-apricot-400;
+    }
+    .chip-on {
+        @apply border-aubergine-300 bg-aubergine-100/70 text-aubergine-800;
+    }
+    /* زرا الكمية − و + حول الحقل على الجوال */
+    .step {
+        @apply flex w-8 shrink-0 items-center justify-center border border-aubergine-200 bg-aubergine-50 text-aubergine-700 active:bg-aubergine-100;
+    }
+    .kbd {
+        @apply rounded border border-aubergine-200 bg-aubergine-50 px-1 font-sans text-[11px];
+    }
+    /* شريط الإجمالي والحفظ في نموذج الفاتورة: فوق الشريط السفلي على الجوال */
+    .save-bar {
+        bottom: calc(4.5rem + env(safe-area-inset-bottom));
+        @apply lg:bottom-4;
+    }
+
+    /* ---------- الجداول ---------- */
+    /* relative: يحتوي عناصر sr-only (موضعها absolute) داخل الجدول، فلا تفلت من غلاف
+       overflow-x-auto وتسبب تمريراً أفقياً للصفحة كلها على الجوال */
+    .data-table {
+        @apply relative w-full text-sm;
+    }
+    .data-table th {
+        @apply border-b border-aubergine-100 bg-aubergine-50/60 px-4 py-2.5 text-start text-xs font-semibold whitespace-nowrap text-aubergine-500;
+    }
+    .data-table td {
+        @apply border-b border-aubergine-100/60 px-4 py-3.5 align-middle;
+    }
+    /* أول وآخر عمود على نفس حافة رأس البطاقة */
+    .data-table :is(th, td):first-child {
+        @apply ps-5 sm:ps-6;
+    }
+    .data-table :is(th, td):last-child {
+        @apply pe-5 sm:pe-6;
+    }
+    .data-table tbody tr {
+        @apply transition-colors;
+    }
+    .data-table tbody tr:last-child td {
+        @apply border-b-0;
+    }
+    .data-table tbody tr:hover td {
+        @apply bg-aubergine-50/45;
+    }
+    .data-table tfoot td {
+        @apply border-t border-aubergine-100 bg-aubergine-50/60 px-4 py-3.5 font-semibold text-aubergine-800;
+    }
+    .data-table .num {
+        @apply text-end tabular-nums whitespace-nowrap;
+    }
+
+    /* ---------- الشارات ---------- */
+    .badge {
+        @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset;
+    }
+    .badge-green {
+        @apply bg-kashani-50 text-kashani-800 ring-kashani-200;
+    }
+    .badge-gray {
+        @apply bg-aubergine-50 text-aubergine-600 ring-aubergine-100;
+    }
+    .badge-red {
+        @apply bg-loss-50 text-loss-700 ring-loss-100;
+    }
+    .badge-apricot {
+        @apply bg-apricot-50 text-apricot-800 ring-apricot-200;
+    }
+    .badge-plum {
+        @apply bg-aubergine-100/60 text-aubergine-700 ring-aubergine-200/80;
+    }
+    /* نقطة حالة صغيرة داخل الشارة */
+    .badge-dot {
+        @apply h-1.5 w-1.5 rounded-full bg-current;
+    }
+
+    /* ---------- التنبيهات ---------- */
+    .alert {
+        @apply flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-sm;
+    }
+    .alert > svg {
+        @apply mt-0.5 h-5 w-5 shrink-0;
+    }
+    .alert-success {
+        @apply border-kashani-200 bg-kashani-50 text-kashani-800;
+    }
+    .alert-error {
+        @apply border-loss-100 bg-loss-50 text-loss-700;
+    }
+    .alert-warning {
+        @apply border-apricot-200 bg-apricot-50 text-apricot-800;
+    }
+    .alert-info {
+        @apply border-aubergine-100 bg-aubergine-50 text-aubergine-700;
+    }
+
+    /* قائمة مفتاح/قيمة (ملخصات المبالغ) */
+    .kv {
+        @apply flex items-center justify-between gap-4;
+    }
+    .kv > :first-child {
+        @apply text-aubergine-500;
+    }
+    .kv > :last-child {
+        @apply tabular-nums;
+    }
+
+    /* ---------- القائمة الجانبية ---------- */
+    .nav-section {
+        @apply px-3 pt-5 pb-1.5 text-[11px] font-semibold tracking-wide text-aubergine-300;
+    }
+    .nav-link {
+        @apply relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-aubergine-100 transition-colors hover:bg-white/8 hover:text-white;
+    }
+    .nav-link-active {
+        @apply bg-white/12 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.06)];
+    }
+    .nav-link-active::before {
+        content: '';
+        @apply absolute inset-y-2 start-0 w-1 rounded-full bg-apricot-400;
+    }
+
+    /* ---------- الشريط السفلي على الجوال ---------- */
+    .bottom-nav {
+        @apply fixed inset-x-0 bottom-0 z-30 border-t border-aubergine-100 bg-white shadow-[0_-4px_16px_-6px_rgb(70_33_63/0.12)];
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+    .bottom-tab {
+        @apply relative flex min-w-0 flex-col items-center justify-end gap-1 pb-2 text-[11px] leading-4 font-medium whitespace-nowrap text-aubergine-500 transition-colors focus-visible:-outline-offset-2 active:bg-aubergine-50;
+    }
+    .bottom-tab-active {
+        @apply font-semibold text-aubergine-700;
+    }
+    .bottom-tab-active::before {
+        content: '';
+        @apply absolute inset-x-5 top-0 h-[3px] rounded-b-full bg-apricot-400;
+    }
+    /* زر الفاتورة الجديدة بارز فوق الشريط، ولا يحتاج خط التبويب النشط */
+    .bottom-tab-create {
+        @apply absolute -top-5 flex h-13 w-13 items-center justify-center rounded-full bg-apricot-400 text-aubergine-900 shadow-raised ring-4 ring-white;
+    }
+    .bottom-tab-create-flat {
+        @apply static h-7 w-7 shadow-none ring-0;
+    }
+    .bottom-tab-active:has(.bottom-tab-create)::before {
+        content: none;
+    }
+
+    /* شريط تمرير رفيع فاتح فوق الخلفية الداكنة */
+    .scrollbar-dark {
+        scrollbar-width: thin;
+        scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+    }
+
+    .pattern {
+        background-repeat: repeat;
+        background-position: center;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+}
+
+@media print {
+    .no-print {
+        display: none !important;
+    }
+
+    body {
+        background: #fff !important;
+    }
+
+    .card {
+        box-shadow: none !important;
+        break-inside: avoid;
+    }
+}

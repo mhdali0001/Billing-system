@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-474 -474 948 948" role="img" aria-label="البيت الدمشقي">
+  <defs>
+    <clipPath id="sq"><rect x="-335" y="-335" width="670" height="670"/></clipPath>
+    <clipPath id="bands">
+      <rect x="-474" y="-474" width="948" height="69"/><rect x="-474" y="-384" width="948" height="32"/>
+      <rect x="-474" y="405" width="948" height="69"/><rect x="-474" y="352" width="948" height="32"/>
+      <rect x="-474" y="-474" width="69" height="948"/><rect x="-384" y="-474" width="32" height="948"/>
+      <rect x="405" y="-474" width="69" height="948"/><rect x="352" y="-474" width="32" height="948"/>
+    </clipPath>
+    <path id="petal" d="M0,-53C22,-80 34,-112 34,-145C34,-185 14,-232 0,-250C-14,-232 -34,-185 -34,-145C-34,-112 -22,-80 0,-53Z"/>
+  </defs>
+  <rect x="-335" y="-335" width="670" height="670" fill="#A9C29B"/>
+  <g clip-path="url(#sq)">
+    <path d="M0,-491L491,0L0,491L-491,0Z" fill="#46213F"/>
+    <path d="M0,-473L473,0L0,473L-473,0Z" fill="#F4F6F2"/>
+  </g>
+  <path d="M0,-473L473,0L0,473L-473,0Z" fill="#F4F6F2" clip-path="url(#bands)"/>
+  <g fill="#46213F">
+    <use href="#petal"/><use href="#petal" transform="rotate(45)"/><use href="#petal" transform="rotate(90)"/><use href="#petal" transform="rotate(135)"/>
+    <use href="#petal" transform="rotate(180)"/><use href="#petal" transform="rotate(225)"/><use href="#petal" transform="rotate(270)"/><use href="#petal" transform="rotate(315)"/>
+  </g>
+</svg>

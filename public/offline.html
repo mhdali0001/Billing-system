@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#46213F">
+    <title>لا يوجد اتصال — البيت الدمشقي</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <!-- يعرضها عامل الخدمة (sw.js) لصفحة لا تعمل بدون إنترنت. صفحة ثابتة: لا تعتمد على ملفات البناء -->
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
+            background: #F4F6F2; color: #2a1326;
+            font-family: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif; line-height: 1.7;
+        }
+        main { width: 100%; max-width: 440px; background: #fff; border-radius: 24px; box-shadow: 0 1px 2px rgba(70,33,63,.08); overflow: hidden; }
+        .body { padding: 32px 28px 28px; text-align: center; }
+        img { width: 56px; height: 56px; }
+        h1 { margin: 16px 0 8px; font-size: 22px; color: #46213F; }
+        p { margin: 0 0 12px; color: #61385a; font-size: 15px; }
+        .actions { display: grid; gap: 10px; margin-top: 22px; }
+        a, button {
+            display: block; width: 100%; padding: 12px 16px; border-radius: 14px; border: 0; cursor: pointer;
+            font: inherit; font-weight: 600; font-size: 15px; text-decoration: none;
+        }
+        .primary { background: #46213F; color: #fff; }
+        .secondary { background: #efe5ec; color: #46213F; }
+        .note { margin-top: 18px; font-size: 13px; color: #7d5576; }
+        .stripe { height: 8px; background: #F2A65A; }
+        .pattern { height: 48px; background: url('/brand/pattern.png') repeat; background-size: 48px 48px; }
+    </style>
+</head>
+<body>
+<main>
+    <div class="body">
+        <img src="/brand/mark.svg" alt="">
+        <h1>لا يوجد اتصال بالإنترنت</h1>
+        <p>هذه الصفحة تحتاج اتصالاً بالإنترنت.</p>
+        <p>يمكنك متابعة البيع: افتح صفحة الفاتورة الجديدة، والفاتورة تُحفظ على هذا الجهاز وتُرسل وحدها عند عودة الاتصال.</p>
+        <div class="actions">
+            <a class="primary" href="/invoices/create">فاتورة جديدة</a>
+            <button class="secondary" type="button" onclick="location.reload()">إعادة المحاولة</button>
+        </div>
+        <p class="note">إذا كنت قد خرجت من حسابك على هذا الجهاز، فلن تعمل الفاتورة بدون إنترنت حتى تدخل مرة أخرى والاتصال متاح.</p>
+    </div>
+    <div class="stripe"></div>
+    <div class="pattern"></div>
+</main>
+</body>
+</html>
