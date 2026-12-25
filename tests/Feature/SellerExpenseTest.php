@@ -139,4 +139,30 @@ class SellerExpenseTest extends TestCase
             'amount' => 10,
         ])->assertSessionHasErrors('shop_id');
     }
+
+    public function test_save_and_add_another_returns_to_the_form_with_the_same_shop(): void
+    {
+        $this->actingAs($this->seller)->post(route('expenses.store'), [
+            'shop_id' => $this->shop->id,
+            'expense_category_id' => $this->category->id,
+            'amount' => '8',
+            'add_another' => true,
+        ])->assertRedirect(route('expenses.create', ['shop_id' => $this->shop->id]))->assertSessionHas('success');
+
+        $this->assertSame(1, Expense::count());
+    }
+
+    public function test_create_form_shows_only_the_sellers_recent_expenses(): void
+    {
+        $base = ['shop_id' => $this->shop->id, 'expense_category_id' => $this->category->id, 'expense_date' => today()->toDateString()];
+        $mine = Expense::create($base + ['amount' => 5, 'description' => 'أكياس', 'created_by' => $this->seller->id]);
+        Expense::create($base + ['amount' => 90, 'description' => 'إيجار سري', 'created_by' => null]);
+
+        $this->actingAs($this->seller)->get(route('expenses.create'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('recent', 1)
+                ->where('recent.0.id', $mine->id)
+                ->where('monthTotal', 5)
+                ->where('descriptions', ['أكياس']));
+    }
 }

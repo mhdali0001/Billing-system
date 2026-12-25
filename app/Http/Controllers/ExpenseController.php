@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
 use App\Models\Shop;
+use App\Models\User;
 use App\Support\DateRange;
 use App\Support\Digits;
 use Illuminate\Http\RedirectResponse;
@@ -109,6 +110,7 @@ class ExpenseController extends Controller
             'shops' => $shops->map(fn (Shop $shop) => ['id' => $shop->id, 'name' => $shop->name])->values(),
             'categories' => ExpenseCategory::query()->orderBy('name')->get(['id', 'name']),
             'canManage' => $user->isAdmin(),
+            ...$this->recentActivity($user),
         ]);
     }
 
@@ -120,7 +122,38 @@ class ExpenseController extends Controller
 
         Expense::create($data);
 
-        return redirect()->route('expenses.index')->with('success', 'تم تسجيل المصروف.');
+        // «حفظ وإضافة آخر»: يبقى في النموذج بنفس المحل
+        $next = $request->boolean('add_another')
+            ? redirect()->route('expenses.create', array_filter(['shop_id' => $data['shop_id']]))
+            : redirect()->route('expenses.index');
+
+        return $next->with('success', 'تم تسجيل المصروف.');
+    }
+
+    /**
+     * ما يعرضه نموذج الإضافة بجانب الحقول: آخر المصاريف ومجموع الشهر واقتراحات الوصف.
+     * البائع يرى ما سجّله هو فقط.
+     *
+     * @return array<string, mixed>
+     */
+    private function recentActivity(User $user): array
+    {
+        $own = fn () => Expense::query()->when(! $user->isAdmin(), fn ($q) => $q->where('created_by', $user->id));
+
+        return [
+            'recent' => $own()->with(['shop', 'category'])->orderByDesc('id')->limit(5)->get()
+                ->map(fn (Expense $expense) => [
+                    'id' => $expense->id,
+                    'expense_date' => $expense->expense_date->format('Y-m-d'),
+                    'shop' => $expense->shop?->name,
+                    'category' => $expense->category->name,
+                    'description' => $expense->description,
+                    'amount' => $expense->amount,
+                ]),
+            'monthTotal' => round((float) $own()->whereBetween('expense_date', DateRange::forPeriod('month')->bounds())->sum('amount'), 2),
+            'descriptions' => $own()->whereNotNull('description')->orderByDesc('id')->limit(200)
+                ->pluck('description')->unique()->take(30)->values(),
+        ];
     }
 
     public function edit(Expense $expense): Response
